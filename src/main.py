@@ -10,7 +10,7 @@ from src.descarga.carreiras import (
 from src.descarga.inscritos import descargar_inscritos
 from src.limpeza.config import EXTERNAL_DIR, INTERIM_DIR
 from src.limpeza.limpador import executar_pipeline_limpeza
-
+from src.integracion.integrar import executar_integracion
 
 def descargar_datos() -> None:
 
@@ -63,11 +63,17 @@ def limpar_datos() -> None:
     executar_pipeline_limpeza(INTERIM_DIR, EXTERNAL_DIR)
     print(f"Limpeza completada. Arquivos gardados en: {EXTERNAL_DIR}")
 
+def integrar_datos() -> None:
+
+    executar_integracion()
+    print("Integración completada correctamente.")
+
 
 def main() -> None:
 
     descargar_datos()
     limpar_datos()
+    integrar_datos()
 
 
 if __name__ == "__main__":
