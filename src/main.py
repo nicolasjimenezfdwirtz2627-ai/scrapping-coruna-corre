@@ -1,54 +1,44 @@
-from .config import INTERIM, NUM_CARREIRAS
+"""Punto de entrada único del pipeline."""
 
-from .carreiras import (
+from src.descarga.config import INTERIM, NUM_CARREIRAS
+from src.descarga.carreiras import (
     descubrir_carreiras,
     descubrir_absolutas,
     descargar_resultados,
-    descargar_metadatos
+    descargar_metadatos,
 )
+from src.descarga.inscritos import descargar_inscritos
+from src.limpeza.config import EXTERNAL_DIR, INTERIM_DIR
+from src.limpeza.limpador import executar_pipeline_limpeza
+from src.integracion.integrar import executar_integracion
 
-from .inscritos import descargar_inscritos
-
-
-def main():
-    """Ejecuta el pipeline completo de descarga de Coruña Corre."""
+def descargar_datos() -> None:
 
     print("=" * 60)
     print("CORUÑA CORRE 2026 - DESCARGA DE DATOS")
     print("=" * 60)
 
-    # 1. Descubrir las carreras
     carreiras = descubrir_carreiras()
-
-    # 2. Localizar las categorías Absolutas
     carreiras = descubrir_absolutas(carreiras)
 
     if len(carreiras) != NUM_CARREIRAS:
         raise ValueError("Número incorrecto de carreras.")
 
-    # 3. Descargar los resultados de cada carrera
     total_participacions = 0
     resumen = []
 
     for carreira in carreiras:
-
         df = descargar_resultados(carreira)
-
         total_participacions += len(df)
-
         resumen.append({
             "orde": carreira["orde"],
             "nome": carreira["nome"],
-            "participacions": len(df)
+            "participacions": len(df),
         })
 
-    # 4. Descargar los metadatos
     df_carreiras = descargar_metadatos(carreiras)
-
-    # 5. Descargar los inscritos en el circuito
     df_inscritos = descargar_inscritos()
 
-    # 6. Mostrar el resumen final
     print("\n" + "=" * 60)
     print("RESUMEN FINAL DEL PIPELINE")
     print("=" * 60)
@@ -65,8 +55,25 @@ def main():
     print(f"Inscritos en el circuito: {len(df_inscritos)}")
     print(f"Archivos CSV generados: {len(resumen) + 2}")
     print(f"Directorio de salida: {INTERIM}")
-
     print("\nDescarga completada correctamente.")
+
+
+def limpar_datos() -> None:
+
+    executar_pipeline_limpeza(INTERIM_DIR, EXTERNAL_DIR)
+    print(f"Limpeza completada. Arquivos gardados en: {EXTERNAL_DIR}")
+
+def integrar_datos() -> None:
+
+    executar_integracion()
+    print("Integración completada correctamente.")
+
+
+def main() -> None:
+
+    descargar_datos()
+    limpar_datos()
+    integrar_datos()
 
 
 if __name__ == "__main__":

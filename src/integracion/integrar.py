@@ -1,0 +1,127 @@
+import hashlib
+import hmac
+import os
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from dotenv import load_dotenv
+
+
+def pseudonimizar(clave: str, key: bytes) -> str:
+    return hmac.new(key, clave.encode(), hashlib.sha256).hexdigest()[:12]
+
+
+def executar_integracion():
+    ENV = Path(".env")
+    load_dotenv(ENV)
+    key = os.getenv("KEY").encode()
+
+    torre_hercules = pd.read_csv("datos/external/carreira_01_clean.csv")
+    matogrande = pd.read_csv("datos/external/carreira_02_clean.csv")
+    san_pedro_de_visma = pd.read_csv("datos/external/carreira_03_clean.csv")
+    os_rosales = pd.read_csv("datos/external/carreira_04_clean.csv")
+    volta_a_oza = pd.read_csv("datos/external/carreira_05_clean.csv")
+    ventorrillo = pd.read_csv("datos/external/carreira_06_clean.csv")
+    carreiras = pd.read_csv("datos/external/carreiras_clean.csv")
+    inscritos = pd.read_csv("datos/external/inscritos_clean.csv")
+
+    df_junto = pd.concat(
+        [
+            torre_hercules.assign(carreira="1 TORRE HERCULES"),
+            matogrande.assign(carreira="2 MATOGRANDE"),
+            san_pedro_de_visma.assign(carreira="3 SAN PEDRO DE VISMA"),
+            os_rosales.assign(carreira="4 OS ROSALES"),
+            volta_a_oza.assign(carreira="5 VOLTA A OZA"),
+            ventorrillo.assign(carreira="6 VENTORRILLO"),
+        ],
+        ignore_index=True,
+    )
+    filas_totales = len(df_junto)
+
+    for col in ["p_absoluto", "p_sexo", "tempo"]:
+        if col in df_junto.columns:
+            df_junto[col] = pd.to_numeric(df_junto[col], errors="coerce").round().astype("Int64")
+
+    inscritos_unicos = inscritos[["dorsal"]].dropna().drop_duplicates(subset=["dorsal"])
+
+    df_cruzado = pd.merge(
+        df_junto,
+        inscritos_unicos,
+        how="left",
+        on="dorsal",
+        validate="m:1",
+        indicator=True,
+    )
+
+    df_cruzado["tipo"] = np.where(df_cruzado["_merge"] == "both", "circuito", "proba")
+
+    filas_circuito = (df_cruzado["tipo"] == "circuito").sum()
+    filas_proba = (df_cruzado["tipo"] == "proba").sum()
+    print(f"Total participacións: {filas_totales}, circuito: {filas_circuito}, proba: {filas_proba}")
+
+    df_cruzado["nome_completo"] = df_cruzado["nome"].fillna("") + " " + df_cruzado["apelidos"].fillna("")
+    proba = df_cruzado[df_cruzado["tipo"] == "proba"]
+
+    dorsales_reutilizados = (proba.groupby("dorsal")["nome_completo"].nunique() > 1).sum()
+    personas_varios_dorsales = (proba.groupby("nome_completo")["dorsal"].nunique() > 1).sum()
+
+    print(f"Dorsales reutilizados entre probas: {dorsales_reutilizados}")
+    print(f"Corredores por proba con distintos dorsais: {personas_varios_dorsales}")
+
+    if dorsales_reutilizados == 0 and personas_varios_dorsales == 0:
+        df_cruzado["clave_persoa"] = "DORSAL_" + df_cruzado["dorsal"].astype(str)
+    else:
+        df_cruzado["clave_persoa"] = np.where(
+            df_cruzado["tipo"] == "circuito",
+            "DORSAL_" + df_cruzado["dorsal"].astype(str),
+            "NOME_" + df_cruzado["nome_completo"],
+        )
+
+    casos_dubidosos = (df_cruzado.groupby(["carreira", "clave_persoa"]).size() > 1).sum()
+    print(f"Casos dubidosos (mesma clave na mesma carreira): {casos_dubidosos}")
+
+    df_cruzado["persoa"] = df_cruzado["clave_persoa"].apply(lambda c: pseudonimizar(c, key))
+
+    columnas_borrar = ["nome", "apelidos", "nome_completo", "dorsal", "clave_persoa", "_merge"]
+    participacions = df_cruzado.drop(columns=[col for col in columnas_borrar if col in df_cruzado.columns])
+
+    assert len(participacions) == filas_totales, "Erro: perdéronse ou duplicáronse filas ao unir."
+
+    os.makedirs("datos/clean", exist_ok=True)
+    participacions.to_csv("datos/clean/participacions.csv", index=False)
+    carreiras.to_csv("datos/clean/carreiras.csv", index=False)
+
+    os.makedirs("output", exist_ok=True)
+
+    tabla_prensa = (
+        participacions.groupby(["carreira", "sexo", "categoria"], observed=True, dropna=False)
+        .size()
+        .reset_index(name="participantes")
+    )
+    tabla_prensa.to_csv("output/prensa_participacion.csv", index=False, encoding="utf-8")
+
+    df_inv = participacions.dropna(subset=["sexo"]).copy()
+
+    cat = df_inv["categoria"].fillna("OUTRA")
+    condicions = [
+        cat.str.startswith("SUB"),
+        cat.str.startswith("SNR"),
+        cat.str.startswith(("MS1", "MS2")),
+    ]
+    valores = ["SUB20-23", "SENIOR", "MASTER_1_2"]
+    df_inv["grupo_idade"] = np.select(condicions, valores, default="MASTER_3_PLUS_ESP")
+
+    cols_inv = ["persoa", "carreira", "tipo", "sexo", "grupo_idade", "tempo"]
+    df_inv = df_inv[[c for c in cols_inv if c in df_inv.columns]]
+
+    k_grupos = df_inv.groupby(["carreira", "sexo", "grupo_idade"]).size()
+    k = int(k_grupos[k_grupos > 0].min())
+    print(f"O valor de k para investigación (carreira, sexo, grupo_idade) é: {k}")
+    df_inv.to_csv("output/investigacion_rendemento.csv", index=False, encoding="utf-8")
+
+    cols_org = ["dorsal", "nome", "apelidos", "carreira", "tipo"]
+    df_org = df_cruzado[[c for c in cols_org if c in df_cruzado.columns]]
+    df_org.to_csv("output/organizacion_participacions.csv", index=False, encoding="utf-8")
+
+    return participacions, carreiras

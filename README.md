@@ -96,7 +96,7 @@ El código de descarga se ha organizado en módulos dentro de `src/descarga/`:
 | `scraper.py` | Descarga de páginas HTML y gestión de la caché local. |
 | `carreiras.py` | Descubrimiento de carreras, categorías Absolutas, paginación, extracción de resultados y metadatos. |
 | `inscritos.py` | Extracción de inscritos y validación del contador oficial. |
-| `main.py` | Ejecución completa del pipeline de descarga. |
+| `../main.py` | Punto de entrada único para descarga y limpieza. |
 
 ### Funcionamiento
 
@@ -128,13 +128,13 @@ Comprobación previa del robots.txt:
 python -m src.descarga.legalidad
 ```
 
-Ejecución completa de la descarga:
+Ejecución completa del pipeline:
 
 ```bash
-python -m src.descarga.main
+python -m src.main
 ```
 
-También es posible ejecutar las extracciones de forma independiente:
+También es posible ejecutar las extracciones de forma independiente desde sus módulos:
 
 ```bash
 python -m src.descarga.carreiras
@@ -238,10 +238,10 @@ Este módulo encárgase de perfilar, limpar, normalizar e auditar os datos en br
   * *Datas (`fecha`)*: Estandarización ao formato estrito `dd/mm/yyyy`[cite: 7, 9].
 * **`src/limpeza/limpador.py`**: Orquestra o pipeline completo de limpeza e eliminación de duplicados para carreiras individuais, inscritos e metadatos[cite: 7].
 * **`src/limpeza/perfilado.py`**: Xera o perfilado previo de calidade e realiza a auditoría final de esquema, tipos de datos (`dtypes`), nulos e normalización sobre `datos/external/` sen expoñer nomes nin apelidos[cite: 10].
-* **`src/limpeza/main.py`**: Punto de entrada para executar o pipeline por liña de comandos[cite: 8].
+* **`src/main.py`**: Punto de entrada único para executar o pipeline completo por liña de comandos[cite: 8].
 
 ### Execución
 
 1. **Dende a terminal** (na raíz do proxecto, coa contorna virtual activada):
    ```bash
-   python -m src.limpeza.main
+   python -m src.main
