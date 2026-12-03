@@ -221,6 +221,9 @@ Las funciones se han ejecutado y comprobado progresivamente en el entorno local,
 
 No se han compartido nombres, apellidos ni registros personales reales con la herramienta de inteligencia artificial. Las pruebas automatizadas se han realizado utilizando datos ficticios.
 
+En la parte opcional de meteorología se ha utilizado ChatGPT como apoyo para comprender la estructura de la API de MeteoGalicia, reutilizar el código de descarga existente, desarrollar las funciones de extracción y preparar las pruebas automatizadas.
+
+Las respuestas de la API se han comprobado mediante Postman y Python, verificando los resultados reales, el cumplimiento del contrato de datos y la reproducibilidad del proceso mediante la caché local.
 
 ## Calidade e Limpeza de Datos (`src/limpeza`)
 
@@ -245,3 +248,111 @@ Este módulo encárgase de perfilar, limpar, normalizar e auditar os datos en br
 1. **Dende a terminal** (na raíz do proxecto, coa contorna virtual activada):
    ```bash
    python -m src.main
+
+
+
+## Partes opcionales
+
+### O1. Meteorología — Descarga de datos
+
+#### Fuente de datos
+
+Para obtener los datos meteorológicos históricos se utiliza la API pública de MeteoGalicia, concretamente el servicio de datos diarios de estaciones meteorológicas.
+
+- Fuente: MeteoGalicia (Xunta de Galicia).
+- Estación: Coruña-Torre de Hércules.
+- Identificador de estación: 10157.
+- Fecha de descarga: 03/12/2026.
+- Temperatura media diaria: `TA_AVG_1.5m`.
+- Precipitación acumulada diaria: `PP_SUM_1.5m`.
+
+[Documentación de la API](https://www.meteogalicia.gal/datosred/infoweb/meteo/docs/rss/JSON_EstacionsDiarios_es.pdf)
+
+#### Funcionamiento
+
+El módulo `src/descarga/meteoroloxia.py` obtiene automáticamente las fechas de las seis carreras a partir de `datos/interim/carreiras_raw.csv`.
+
+Para realizar las peticiones HTTP se reutiliza la función `descargar()` de `scraper.py`, manteniendo el User-Agent propio, el timeout de 20 segundos, la pausa de 1,5 segundos y el sistema de caché local.
+
+Las respuestas originales de la API se almacenan en formato JSON en `datos/raw/meteoroloxia/`.
+
+Las mediciones se identifican mediante el código del parámetro, sin depender de su posición en la respuesta. También se comprueba que la fecha y la estación coincidan con las solicitadas.
+
+Se conservan los códigos de validación originales de MeteoGalicia para su posterior tratamiento durante la fase de limpieza.
+
+#### Ejecución
+
+Desde la raíz del proyecto, con el entorno virtual activado:
+
+```bash
+python -m src.descarga.meteoroloxia
+```
+
+Es necesario disponer previamente del archivo `datos/interim/carreiras_raw.csv`, generado durante la fase de descarga principal.
+
+No se necesitan nuevas dependencias, claves de API ni variables de entorno.
+
+#### Contrato de datos
+
+Archivo generado: `datos/external/meteoroloxia_raw.csv`.
+
+| Campo | Descripción |
+|---|---|
+| orde | Orden de la carrera dentro del circuito. |
+| fecha | Fecha de celebración en formato dd/mm/yyyy. |
+| id_estacion | Identificador de la estación meteorológica. |
+| nome_estacion | Nombre de la estación. |
+| temperatura_c | Temperatura media diaria en grados Celsius. |
+| precipitacion_mm | Precipitación acumulada diaria en milímetros. |
+| validacion_temperatura | Código de validación de la temperatura. |
+| validacion_precipitacion | Código de validación de la precipitación. |
+
+El CSV se genera con codificación UTF-8, separador de coma y sin índice de pandas.
+
+#### Resultados obtenidos
+
+| Carrera | Fecha | Temperatura (°C) | Precipitación (mm) |
+|---|---|---:|---:|
+| Torre de Hércules | 14/03/2026 | 11.92 | 2.6 |
+| Matogrande - Xuxán | 12/04/2026 | 11.05 | 5.9 |
+| San Pedro de Visma | 10/05/2026 | 14.18 | 17.5 |
+| Os Rosales | 31/05/2026 | 17.75 | 0.0 |
+| Volta a Oza | 13/09/2026 | 20.69 | 0.0 |
+| Ventorrillo | 25/10/2026 | 18.19 | 0.3 |
+
+Se han obtenido seis registros meteorológicos, con ocho columnas y sin valores ausentes.
+
+Las doce mediciones presentan un código de validación 1 (válido original).
+
+#### Pruebas y validación
+
+Se han implementado ocho pruebas unitarias en `tests/test_meteoroloxia.py` para comprobar:
+
+- Construcción de las URLs de consulta.
+- Lectura y ordenación de las carreras.
+- Detección de carreras repetidas.
+- Extracción de las mediciones.
+- Tratamiento de mediciones ausentes.
+- Detección de fechas incorrectas.
+- Detección de estaciones incorrectas.
+- Descarga e interpretación de respuestas JSON simuladas.
+
+Para ejecutar las pruebas:
+
+```bash
+python -m unittest discover -s tests -p "test_meteoroloxia.py" -v
+```
+
+Resultado: 8 pruebas superadas y 0 errores.
+
+También se han ejecutado correctamente las ocho pruebas de la descarga original.
+
+Se ha comprobado la reproducibilidad del proceso bloqueando las peticiones HTTP mediante unittest.mock. El programa ha regenerado un CSV idéntico al original utilizando exclusivamente la caché local, sin realizar peticiones HTTP.
+
+#### Limitaciones
+
+Los datos representan la temperatura media y la precipitación acumulada del día completo, no exclusivamente de las horas durante las que se celebra cada carrera.
+
+Se utiliza una misma estación meteorológica como referencia para las seis carreras, por lo que pueden existir pequeñas diferencias respecto a las condiciones de cada recorrido.
+
+El reducido número de carreras analizadas limita las conclusiones estadísticas y no permite establecer relaciones causales entre las condiciones meteorológicas y la participación o el rendimiento.

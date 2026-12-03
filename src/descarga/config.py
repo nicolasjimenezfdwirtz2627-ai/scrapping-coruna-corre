@@ -24,3 +24,18 @@ TIMEOUT = 20
 
 # Alcance del proyecto
 NUM_CARREIRAS = 6
+
+
+# Configuración de meteorología (O1)
+EXTERNAL = RAIZ / "datos" / "external"
+RAW_METEOROLOXIA = RAW / "meteoroloxia"
+
+URL_METEOGALICIA = (
+    "https://servizos.meteogalicia.gal/mgrss/observacion/"
+    "datosDiariosEstacionsMeteo.action"
+)
+
+ID_ESTACION = 10157
+
+PARAM_TEMPERATURA = "TA_AVG_1.5m"
+PARAM_PRECIPITACION = "PP_SUM_1.5m"
