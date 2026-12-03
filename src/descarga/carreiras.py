@@ -267,10 +267,23 @@ def obtener_siguiente_pagina(soup, url_actual):
 
 
 def descargar_resultados(carreira):
-    """Descarga todas las páginas de resultados de una carrera."""
+    """Descarga los resultados de una carrera de Coruña Corre."""
 
     orde = carreira["orde"]
-    url = carreira["url_absoluta"]
+
+    print(f"\n=== RESULTADOS DE LA CARRERA {orde} ===")
+    print(carreira["nome"])
+
+    return descargar_clasificacion(
+        url=carreira["url_absoluta"],
+        carpeta_raw=RAW,
+        prefijo=f"carreira_{orde:02d}_resultados",
+        destino_csv=INTERIM / f"carreira_{orde:02d}_raw.csv"
+    )
+
+
+def descargar_clasificacion(url, carpeta_raw, prefijo, destino_csv):
+    """Motor genérico de descarga de clasificaciones deportivas."""
 
     pagina = 1
     resultados = []
@@ -278,9 +291,6 @@ def descargar_resultados(carreira):
     urls_visitadas = set()
     paginas_vistas = set()
     filas_por_pagina = []
-
-    print(f"\n=== RESULTADOS DE LA CARRERA {orde} ===")
-    print(carreira["nome"])
 
     while url is not None:
 
@@ -291,8 +301,8 @@ def descargar_resultados(carreira):
         urls_visitadas.add(url)
 
         # Descargar o reutilizar la página
-        destino = RAW / (
-            f"carreira_{orde:02d}_resultados_p{pagina:03d}.html"
+        destino = carpeta_raw / (
+            f"{prefijo}_p{pagina:03d}.html"
         )
 
         soup = obtener_soup(url, destino)
@@ -338,9 +348,7 @@ def descargar_resultados(carreira):
     df = pd.DataFrame(resultados)
 
     # Guardar el CSV
-    INTERIM.mkdir(parents=True, exist_ok=True)
-
-    destino_csv = INTERIM / f"carreira_{orde:02d}_raw.csv"
+    destino_csv.parent.mkdir(parents=True, exist_ok=True)
 
     df.to_csv(
         destino_csv,
