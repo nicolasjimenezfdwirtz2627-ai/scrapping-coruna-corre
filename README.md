@@ -245,3 +245,7 @@ Este módulo encárgase de perfilar, limpar, normalizar e auditar os datos en br
 1. **Dende a terminal** (na raíz do proxecto, coa contorna virtual activada):
    ```bash
    python -m src.main
+
+## Análise de datos
+
+O análise de datos podese atopar no cuaderno `analise` na carpeta `notebooks`. Para poder executar o cuaderno en caso de que non mostre as execucións, será necesario executar primeiro o script `main.py` para obter os datos.
