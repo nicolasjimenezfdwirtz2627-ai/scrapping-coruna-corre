@@ -3,4 +3,5 @@ beautifulsoup4
 pandas
 ipykernel
 pytest
-dotenv
+python-dotenv
+matplotlib
