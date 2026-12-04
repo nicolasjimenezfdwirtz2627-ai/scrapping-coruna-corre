@@ -86,7 +86,7 @@ def normalizar_categoria_especial(cat: object) -> str:
     s = normalizar_texto(cat)
     if "ESPECIAL" in s or "DIVERSIDAD" in s or "DISCAPAC" in s:
         return "ESPECIAL"
-    if "SEN" in s or "SIN" in s or s in {"NONE", "NAN", "-"}:
+    if "SEN" in s or "SIN" in s or s in {"NONE", "NAN", "-", "—", "NO"}:
         return "SEN CATEGORIA"
     return s
 
@@ -143,3 +143,46 @@ def normalizar_fecha(valor: object) -> str | None:
     if pd.notna(dt):
         return dt.strftime("%d/%m/%Y")
     return None
+
+
+"""Normalizadores de medicións meteorolóxicas (temperatura, precipitación, chuvia)."""
+
+def limpar_medicion_meteo(
+    valor: object,
+    codigo_validacion: object,
+    min_val: float,
+    max_val: float,
+) -> float:
+    """
+    Normaliza a float unha medicion meteoroloxica e invalida a NaN
+    se o codigo de validacion indica dato non valido (ex. 9 ou 0)
+    ou se esta fora de rangos fisicos razoables.
+    """
+    if pd.isna(valor) or str(valor).strip().lower() in {"", "nan", "none", "null", "-"}:
+        return np.nan
+
+    s_val = str(valor).strip().replace(",", ".")
+    try:
+        num = float(s_val)
+    except ValueError:
+        return np.nan
+
+    if num <= -999.0:
+        return np.nan
+
+    if pd.notna(codigo_validacion):
+        cod = re.sub(r"\.0$", "", str(codigo_validacion).strip().upper())
+        if cod in {"9", "0", "INVALIDO", "NON_VALIDO", "ERRONEO", "FALSE"}:
+            return np.nan
+
+    if num < min_val or num > max_val:
+        return np.nan
+
+    return round(num, 2)
+
+
+def calcular_chuvia(precipitacion_mm: float) -> bool | object:
+    """Devolve True se precipitacion_mm > 0, False se == 0 e pd.NA se falta o dato."""
+    if pd.isna(precipitacion_mm):
+        return pd.NA
+    return bool(precipitacion_mm > 0.0)
