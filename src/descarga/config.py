@@ -27,7 +27,6 @@ NUM_CARREIRAS = 6
 
 
 # Configuración de meteorología (O1)
-EXTERNAL = RAIZ / "datos" / "external"
 RAW_METEOROLOXIA = RAW / "meteoroloxia"
 
 URL_METEOGALICIA = (
