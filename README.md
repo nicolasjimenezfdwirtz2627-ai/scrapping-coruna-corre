@@ -225,6 +225,12 @@ En la parte opcional de meteorología se ha utilizado ChatGPT como apoyo para co
 
 Las respuestas de la API se han comprobado mediante Postman y Python, verificando los resultados reales, el cumplimiento del contrato de datos y la reproducibilidad del proceso mediante la caché local.
 
+En la parte opcional de San Silvestre se ha utilizado ChatGPT como apoyo para analizar la estructura de la web, refactorizar el motor de descarga, reutilizar funciones existentes y diseñar las pruebas automatizadas.
+
+Se han revisado y corregido los errores detectados durante el desarrollo y se ha comprobado la retrocompatibilidad con los datos originales de Coruña Corre.
+
+La extracción real, las pruebas unitarias y las comprobaciones de reproducibilidad se han ejecutado y verificado en el entorno local. No se han compartido datos personales con el asistente de IA.
+
 ## Calidade e Limpeza de Datos (`src/limpeza`)
 
 Este módulo encárgase de perfilar, limpar, normalizar e auditar os datos en bruto almacenados en `datos/interim/` para xerar os conxuntos de datos finais en `datos/external/`, cumprindo estritamente co **Contrato de Datos** e coa protección de datos persoais (**RGPD**)[cite: 6, 7, 10].
@@ -248,8 +254,7 @@ Este módulo encárgase de perfilar, limpar, normalizar e auditar os datos en br
 1. **Dende a terminal** (na raíz do proxecto, coa contorna virtual activada):
    ```bash
    python -m src.main
-
-
+   ```
 
 ## Partes opcionales
 
@@ -356,3 +361,137 @@ Los datos representan la temperatura media y la precipitación acumulada del dí
 Se utiliza una misma estación meteorológica como referencia para las seis carreras, por lo que pueden existir pequeñas diferencias respecto a las condiciones de cada recorrido.
 
 El reducido número de carreras analizadas limita las conclusiones estadísticas y no permite establecer relaciones causales entre las condiciones meteorológicas y la participación o el rendimiento.
+
+### O2. San Silvestre — Descarga de datos
+
+#### Fuente de datos y legalidad
+
+- Web: https://sansilvestrecoruna.com/
+- Edición seleccionada: 2025.
+- Fecha de celebración: 31/12/2025.
+- Fecha de descarga: 03/12/2026.
+- Evento: SAN SILVESTRE A CORUÑA 2025.
+- Competición: Carrera principal (Absoluta y Andaina).
+
+Se ha comprobado el archivo robots.txt del dominio, obteniendo una redirección a la versión en gallego y una respuesta HTTP 404.
+
+La ausencia de robots.txt no implica autorización para reutilizar los datos. El docente ha confirmado que la autorización para la extracción académica incluye esta fuente.
+
+Se mantienen las medidas de extracción responsable utilizadas en la parte obligatoria: User-Agent propio, timeout de 20 segundos, pausa de 1,5 segundos entre peticiones y caché local.
+
+#### Refactorización y reutilización de código
+
+Para evitar duplicar código, se ha refactorizado la función descargar_resultados() del módulo src/descarga/carreiras.py.
+
+La nueva función descargar_clasificacion() permite parametrizar:
+
+- URL inicial de la clasificación.
+- Carpeta de almacenamiento de los HTML originales.
+- Prefijo de los archivos de caché.
+- Ruta del CSV de salida.
+
+Se mantiene la función descargar_resultados() como interfaz compatible con el pipeline original de Coruña Corre.
+
+También se reutilizan las funciones obtener_soup(), extraer_filas() y obtener_siguiente_pagina(), conservando las validaciones de paginación, contenido repetido y coherencia del número de filas.
+
+La refactorización se ha validado regenerando los seis CSV originales de Coruña Corre en un directorio temporal:
+
+- 6 carreras comprobadas.
+- 5390 participaciones.
+- 6 CSV idénticos a los originales.
+- 0 peticiones HTTP.
+- Archivos originales no modificados.
+
+#### Funcionamiento
+
+El módulo src/descarga/san_silvestre.py localiza automáticamente la edición de 2025 desde el histórico de resultados.
+
+Posteriormente descubre el enlace de la carrera principal, excluyendo las modalidades independientes de Marcha Nórdica y CanSilvestre.
+
+Se recorren todas las páginas de resultados hasta finalizar la paginación, sin establecer manualmente el número de páginas ni de participantes.
+
+Los HTML originales se almacenan en datos/raw/san_silvestre/.
+
+#### Ejecución
+
+Desde la raíz del proyecto, con el entorno virtual activado:
+
+```bash
+python -m src.descarga.san_silvestre
+```
+
+La descarga es independiente del pipeline principal y no necesita nuevas dependencias ni variables de entorno.
+
+#### Contrato de datos
+
+Archivo generado: datos/interim/san_silvestre_raw.csv.
+
+| Campo | Descripción |
+|---|---|
+| puesto | Posición en la clasificación publicada. |
+| dorsal | Dorsal de la persona participante. |
+| nome | Nombre original. |
+| apelidos | Apellidos originales. |
+| p_sexo | Posición y código de sexo publicados. |
+| p_categoria | Posición y código de categoría publicados. |
+| tempo | Tiempo original publicado. |
+
+Se conservan los valores originales de la fuente, sin realizar transformaciones correspondientes a la fase de limpieza.
+
+El CSV utiliza codificación UTF-8, separador de coma y no incluye el índice de pandas.
+
+#### Resultados obtenidos
+
+| Indicador | Resultado |
+|---|---:|
+| Páginas de resultados | 215 |
+| Filas por página completa | 25 |
+| Filas de la última página | 16 |
+| Resultados extraídos | 5366 |
+| Columnas | 7 |
+| Dorsales distintos | 5366 |
+| Filas duplicadas | 0 |
+| Campos vacíos | 0 |
+| Tamaño de los HTML almacenados | 24 MB |
+| Tamaño aproximado del CSV | 293 KB |
+
+#### Pruebas y validación
+
+Se han implementado seis pruebas en tests/test_san_silvestre.py:
+
+- Descubrimiento de la edición correcta.
+- Descubrimiento de la carrera principal.
+- Detección de ediciones ausentes.
+- Detección de competiciones ambiguas.
+- Ejecución completa mediante HTML ficticios.
+- Detección de páginas repetidas.
+
+Para ejecutar las pruebas:
+
+```bash
+python -m unittest discover -s tests -p "test_san_silvestre.py" -v
+```
+
+Resultado: 6 pruebas superadas y 0 errores.
+
+También se han ejecutado correctamente las 8 pruebas originales de descarga.
+
+Se ha validado la reproducibilidad del proceso bloqueando las peticiones HTTP y regenerando el CSV en un directorio temporal a partir de la caché real.
+
+El CSV obtenido contiene los mismos 5366 registros y es idéntico byte a byte al original.
+
+#### Protección de datos
+
+Los HTML originales y los CSV contienen datos personales y permanecen exclusivamente en el entorno local.
+
+Las carpetas datos/raw/ y datos/interim/ están excluidas del control de versiones mediante .gitignore.
+
+Las pruebas automatizadas utilizan exclusivamente datos ficticios.
+
+#### Limitaciones
+
+La clasificación principal incluye tanto la categoría Absoluta como la Andaina, con participantes nacidos en 2014 y anteriores.
+
+Las categorías de edad pueden diferir de las utilizadas en Coruña Corre, por lo que su equivalencia deberá estudiarse durante la limpieza.
+
+Los dorsales no constituyen una clave común entre ambas competiciones. La vinculación posterior deberá basarse en nombres normalizados y pseudonimizados, teniendo en cuenta posibles homónimos, errores ortográficos y coincidencias ambiguas.
