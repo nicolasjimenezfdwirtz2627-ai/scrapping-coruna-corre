@@ -86,7 +86,7 @@ def normalizar_categoria_especial(cat: object) -> str:
     s = normalizar_texto(cat)
     if "ESPECIAL" in s or "DIVERSIDAD" in s or "DISCAPAC" in s:
         return "ESPECIAL"
-    if "SEN" in s or "SIN" in s or s in {"NONE", "NAN", "-"}:
+    if "SEN" in s or "SIN" in s or s in {"NONE", "NAN", "-", "—", "NO"}:
         return "SEN CATEGORIA"
     return s
 

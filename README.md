@@ -245,7 +245,7 @@ Este módulo encárgase de perfilar, limpar, normalizar e auditar os datos en br
   * *Categorías especiais*: Unificación de variantes baixo `"ESPECIAL"` e `"SEN CATEGORIA"` sen descartar participantes.
   * *Tempos (`tempo`)*: Conversión de `HH:MM:SS` ou `MM:SS` a segundos (`float64`). Os rexistros faltantes, con formato inválido ou fóra de rango biolóxico convértense a `NaN` mantendo a fila do corredor para non alterar os conteos de participación.
   * *Datas (`fecha`)*: Estandarización ao formato estrito `dd/mm/yyyy`.
-* **`src/limpeza/limpador.py`**: Orquestra o pipeline completo de limpeza e eliminación de duplicados para carreiras individuais, inscritos, metadatos e meteoroloxía.
+* **`src/limpeza/limpador.py`**: Orquestra o pipeline completo de limpeza e eliminación de duplicados para carreiras individuais, inscritos, metadatos, meteoroloxía e San Silvestre.
 * **`src/limpeza/perfilado.py`**: Xera o perfilado previo de calidade e realiza a auditoría final de esquema, tipos de datos (`dtypes`), nulos e normalización sobre `datos/external/` sen expoñer nomes nin apelidos.
   - *Meteoroloxía (`temperatura_c`, `precipitacion_mm`, `chuvia`)*: Validación de códigos de MeteoGalicia e limiares físicos (convertendo medicións inválidas a `NaN`) e cálculo da variable booleana `chuvia`.
 
@@ -523,3 +523,34 @@ La clasificación principal incluye tanto la categoría Absoluta como la Andaina
 Las categorías de edad pueden diferir de las utilizadas en Coruña Corre, por lo que su equivalencia deberá estudiarse durante la limpieza.
 
 Los dorsales no constituyen una clave común entre ambas competiciones. La vinculación posterior deberá basarse en nombres normalizados y pseudonimizados, teniendo en cuenta posibles homónimos, errores ortográficos y coincidencias ambiguas.
+
+
+### O2. San Silvestre — Limpeza e calidade de datos
+
+#### Funcionamento
+
+O módulo `src/limpeza/` procesa `datos/interim/san_silvestre_raw.csv` mediante `limpar_san_silvestre()` (reutilizando `limpar_carreira()`) e xera `datos/external/san_silvestre_clean.csv` segundo o Contrato de Datos:
+
+- **Desagregación e tipado**: Conversión de `puesto` a `p_absoluto` (`Int64`), limpeza de `dorsal` (`string`) e separación mediante expresións regulares de `p_sexo` e `p_categoria` nas súas compoñentes (`sexo`, `p_sexo`, `categoria`, `p_categoria`).
+- **Normalización textual e categorías especiais**: Estandarización de `nome` e `apelidos` a maiúsculas sen tildes nin espazos dobres. Ampliación de `normalizar_categoria_especial()` para mapear os 7 rexistros sen categoría nin sexo (`p_sexo="—"` e `p_categoria="NO-1"` a `"NO-7"`) como `"SEN CATEGORIA"` mantendo `NaN` en `sexo` e `p_sexo` sen descartar participacións.
+- **Tempos**: Conversión dos 5.366 tempos a segundos (`float64`), comprobando que o 100% se atopan dentro do rango biolóxico válido.
+
+#### Contrato de datos de saída
+
+Arquivo xerado: `datos/external/san_silvestre_clean.csv`.
+
+| Campo | Tipo (`dtype`) | Descrición |
+| :--- | :--- | :--- |
+| `p_absoluto` | `Int64` | Posto na clasificación xeral absoluta. |
+| `dorsal` | `string` | Dorsal da persoa participante. |
+| `nome` | `string` | Nome normalizado (maiúsculas sen tildes). |
+| `apelidos` | `string` | Apelidos normalizados (maiúsculas sen tildes). |
+| `sexo` | `string` | Sexo (`M`, `F` ou `<NA>` nos 7 rexistros sen categoría). |
+| `p_sexo` | `Int64` | Posto por sexo (`<NA>` se non consta sexo). |
+| `categoria` | `string` | Código de categoría normalizado (21 valores únicos). |
+| `p_categoria` | `Int64` | Posto dentro da súa categoría. |
+| `tempo` | `float64` | Tempo total en segundos. |
+
+#### Validación
+
+O ficheiro `san_silvestre_clean.csv` (5.366 filas, 0 duplicados) superou a auditoría automática de esquema, tipos e normalización (`auditar_taboa_clean` en `notebooks/02_calidade_e_limpeza.ipynb`).

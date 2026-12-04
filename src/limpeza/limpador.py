@@ -123,8 +123,15 @@ def executar_pipeline_limpeza(interim_dir: Path, external_dir: Path) -> None:
         )
         limpar_meteoroloxia(df_met).to_csv(external_dir / "meteoroloxia_clean.csv", index=False)
 
-    # 4. Resultados de cada carreira (todos os CSVs agás inscritos, carreiras e meteoroloxia)
-    excluidos = {"inscritos_raw.csv", "carreiras_raw.csv", "meteoroloxia_raw.csv"}
+    # 4. San Silvestre (O2)
+    ruta_ss = interim_dir / "san_silvestre_raw.csv"
+    if ruta_ss.exists():
+        df_ss = pd.read_csv(ruta_ss, dtype={"dorsal": str})
+        limpar_san_silvestre(df_ss).to_csv(external_dir / "san_silvestre_clean.csv", index=False)
+
+    # 5. Resultados de cada carreira (todos os CSVs agás inscritos, carreiras, meteoroloxia e san_silvestre)
+    excluidos = {"inscritos_raw.csv", "carreiras_raw.csv", "meteoroloxia_raw.csv", "san_silvestre_raw.csv"}
+    
     for arquivo in sorted(interim_dir.glob("*.csv")):
         if arquivo.name in excluidos:
             continue
@@ -169,3 +176,9 @@ def limpar_meteoroloxia(df_raw: pd.DataFrame) -> pd.DataFrame:
 
     df = df[COLS_METEOROLOXIA_CLEAN].dropna(how="all").drop_duplicates().reset_index(drop=True)
     return df
+
+
+""" Limpeza de datos da carreira San Silvestre """
+def limpar_san_silvestre(df_raw: pd.DataFrame) -> pd.DataFrame:
+    """Limpa san_silvestre_raw.csv -> san_silvestre_clean.csv segundo o contrato."""
+    return limpar_carreira(df_raw)
