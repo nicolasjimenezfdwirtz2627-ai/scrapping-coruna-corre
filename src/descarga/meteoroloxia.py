@@ -6,7 +6,6 @@ from urllib.parse import urlencode
 
 from .config import (
     INTERIM,
-    EXTERNAL,
     RAW_METEOROLOXIA,
     URL_METEOGALICIA,
     ID_ESTACION,
@@ -179,9 +178,9 @@ def descargar_meteoroloxia():
     if len(df) != NUM_CARREIRAS:
         raise ValueError("Número incorrecto de registros meteorológicos.")
 
-    EXTERNAL.mkdir(parents=True, exist_ok=True)
+    INTERIM.mkdir(parents=True, exist_ok=True)
 
-    destino = EXTERNAL / "meteoroloxia_raw.csv"
+    destino = INTERIM / "meteoroloxia_raw.csv"
 
     df.to_csv(
         destino,

@@ -6,6 +6,7 @@ from src.limpeza.config import (
     COLS_CARREIRA_CLEAN,
     COLS_CARREIRAS_CLEAN,
     COLS_INSCRITOS_CLEAN,
+    COLS_METEOROLOXIA_CLEAN,
     TEMPO_MAX_SEGUNDOS,
     TEMPO_MIN_SEGUNDOS,
 )
@@ -66,11 +67,7 @@ def xerar_resumo_calidade(perfis: list[dict]) -> pd.DataFrame:
 
 def auditar_taboa_clean(ruta_csv: Path) -> tuple[pd.DataFrame, list[str]]:
     """
-    Verifica un CSV limpo de datos/external contra o Contrato de Datos:
-    - Exactitude de columnas e orde (sen columnas extra).
-    - Tipos de datos (dtypes) esperados.
-    - Nulos reais e baleiros ocultos ('', 'nan', espazos dobres, tildes).
-    - Rangos validos en tempos e formato dd/mm/yyyy en datas.
+    Verifica un CSV limpo de datos/external contra o Contrato de Datos.
     """
     nome_arq = ruta_csv.name
     erros: list[str] = []
@@ -81,6 +78,19 @@ def auditar_taboa_clean(ruta_csv: Path) -> tuple[pd.DataFrame, list[str]]:
     elif nome_arq == "carreiras_clean.csv":
         cols_esperadas = COLS_CARREIRAS_CLEAN
         tipos_esperados = {"orde": "Int64", "nome": "string", "fecha": "string"}
+    elif nome_arq == "meteoroloxia_clean.csv":
+        cols_esperadas = COLS_METEOROLOXIA_CLEAN
+        tipos_esperados = {
+            "orde": "Int64",
+            "fecha": "string",
+            "id_estacion": "string",
+            "nome_estacion": "string",
+            "temperatura_c": "float64",
+            "precipitacion_mm": "float64",
+            "validacion_temperatura": "string",
+            "validacion_precipitacion": "string",
+            "chuvia": "boolean",
+        }
     else:
         cols_esperadas = COLS_CARREIRA_CLEAN
         tipos_esperados = {
@@ -95,8 +105,15 @@ def auditar_taboa_clean(ruta_csv: Path) -> tuple[pd.DataFrame, list[str]]:
             "tempo": "float64",
         }
 
-    # Lectura tipada segundo contrato
-    df = pd.read_csv(ruta_csv, dtype={"dorsal": "string"})
+    df = pd.read_csv(
+        ruta_csv,
+        dtype={
+            "dorsal": "string",
+            "id_estacion": "string",
+            "validacion_temperatura": "string",
+            "validacion_precipitacion": "string",
+        },
+    )
     for col, tipo in tipos_esperados.items():
         if col in df.columns:
             if tipo == "Int64":
@@ -105,18 +122,17 @@ def auditar_taboa_clean(ruta_csv: Path) -> tuple[pd.DataFrame, list[str]]:
                 df[col] = pd.to_numeric(df[col], errors="coerce").astype("float64")
             elif tipo == "string":
                 df[col] = df[col].astype("string")
+            elif tipo == "boolean":
+                df[col] = df[col].astype("boolean")
 
-    # 1. Validacion de esquema do contrato
     if list(df.columns) != cols_esperadas:
         erros.append(f"Esquema non coincide co contrato. Esperado: {cols_esperadas} | Actual: {list(df.columns)}")
 
-    # 2. Validacion de duplicados exactos
     dups = int(df.duplicated().sum())
     if dups > 0:
         erros.append(f"Atopáronse {dups} filas duplicadas.")
 
-    # 3. Validacion de normalizacion de texto e ausencia de 'nan' literal
-    for col in ("nome", "apelidos", "categoria", "sexo"):
+    for col in ("nome", "apelidos", "categoria", "sexo", "nome_estacion"):
         if col in df.columns:
             serie = df[col].dropna()
             non_norm = serie[serie.apply(lambda x: str(x) != normalizar_texto(x))]
@@ -129,21 +145,18 @@ def auditar_taboa_clean(ruta_csv: Path) -> tuple[pd.DataFrame, list[str]]:
         if len(dorsais_lixo) > 0:
             erros.append(f"Columna 'dorsal' contén {len(dorsais_lixo)} valores mal formateados.")
 
-    # 4. Validacion de tempos (sen valores imposibles)
     if "tempo" in df.columns:
         tempos_validos = df["tempo"].dropna()
         fora_rango = tempos_validos[(tempos_validos < TEMPO_MIN_SEGUNDOS) | (tempos_validos > TEMPO_MAX_SEGUNDOS)]
         if len(fora_rango) > 0:
             erros.append(f"Columna 'tempo' contén {len(fora_rango)} valores fóra de rango [{TEMPO_MIN_SEGUNDOS}s, {TEMPO_MAX_SEGUNDOS}s].")
 
-    # 5. Validacion de formato de data dd/mm/yyyy
     if "fecha" in df.columns:
         datas = df["fecha"].dropna()
         datas_mal = datas[~datas.str.match(r"^\d{2}/\d{2}/\d{4}$")]
         if len(datas_mal) > 0:
             erros.append(f"Columna 'fecha' ten {len(datas_mal)} datas que non cumpren dd/mm/yyyy.")
 
-    # 6. Taboa resumo de tipos e nulos
     taboa_tipos = pd.DataFrame({
         "Columna": df.columns,
         "Tipo (dtype)": [str(df[c].dtype) for c in df.columns],
