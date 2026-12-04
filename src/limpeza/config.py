@@ -25,3 +25,22 @@ COLS_CARREIRAS_CLEAN = ["orde", "nome", "fecha"]
 # Limiares razoables para detección de valores imposibles (en segundos)
 TEMPO_MIN_SEGUNDOS = 600     # 10 min
 TEMPO_MAX_SEGUNDOS = 14400   # 4 horas
+
+# Esquema final esixido polo Contrato de Datos para meteoroloxía
+COLS_METEOROLOXIA_CLEAN = [
+    "orde",
+    "fecha",
+    "id_estacion",
+    "nome_estacion",
+    "temperatura_c",
+    "precipitacion_mm",
+    "validacion_temperatura",
+    "validacion_precipitacion",
+    "chuvia",
+]
+
+# Limiares razoables para detección de valores imposibles (temperatura en ºC, precipitación en mm)
+TEMP_MIN_C = -15.0
+TEMP_MAX_C = 45.0
+PRECIP_MIN_MM = 0.0
+PRECIP_MAX_MM = 300.0

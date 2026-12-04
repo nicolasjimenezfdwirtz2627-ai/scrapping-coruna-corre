@@ -233,30 +233,25 @@ La extracción real, las pruebas unitarias y las comprobaciones de reproducibili
 
 ## Calidade e Limpeza de Datos (`src/limpeza`)
 
-Este módulo encárgase de perfilar, limpar, normalizar e auditar os datos en bruto almacenados en `datos/interim/` para xerar os conxuntos de datos finais en `datos/external/`, cumprindo estritamente co **Contrato de Datos** e coa protección de datos persoais (**RGPD**)[cite: 6, 7, 10].
+Este módulo encárgase de perfilar, limpar, normalizar e auditar os datos en bruto almacenados en `datos/interim/` para xerar os conxuntos de datos finais en `datos/external/`, cumprindo estritamente co **Contrato de Datos** e coa protección de datos persoais (**RGPD**).
 
 ### Estrutura do módulo
 
-* **`src/limpeza/config.py`**: Define as rutas de entrada/saida (`INTERIM_DIR`, `EXTERNAL_DIR`), os esquemas de columnas esixidos polo contrato e os limiares de validación temporal ($600\text{ s}$ a $14\,400\text{ s}$)[cite: 6].
-* **`src/limpeza/normalizadores.py`**: Contén as funcións puras de transformación e estandarización[cite: 9]:
-  * *Textos (`nome`, `apelidos`, nomes de carreira)*: Conversión a `MAIÚSCULAS`, eliminación de tildes/diacríticos mediante descomposición Unicode (`NFD`) e colapso de espazos dobres[cite: 9].
+* **`src/limpeza/config.py`**: Define as rutas de entrada/saida (`INTERIM_DIR`, `EXTERNAL_DIR`), os esquemas de columnas esixidos polo contrato e os limiares de validación temporal ($600\text{ s}$ a $14\,400\text{ s}$).
+* **`src/limpeza/normalizadores.py`**: Contén as funcións puras de transformación e estandarización:
+  * *Textos (`nome`, `apelidos`, nomes de carreira)*: Conversión a `MAIÚSCULAS`, eliminación de tildes/diacríticos mediante descomposición Unicode (`NFD`) e colapso de espazos dobres.
   * *Dorsais (`dorsal`)*: Limpeza de cadeas nulas (`"nan"`, `"None"`) e eliminación de sufixos decimais (`.0`).
-  * *Desagregación de columnas mesturadas*: Separación mediante expresións regulares de `p_sexo` (ex. `M-3` $\rightarrow$ `sexo="M"`, `p_sexo=3`) e `p_categoria` (ex. `MS2M-1` $\rightarrow$ `categoria="MS2M"`, rescate de `sexo` se faltaba e `p_categoria=1`)[cite: 7, 9].
-  * *Categorías especiais*: Unificación de variantes baixo `"ESPECIAL"` e `"SEN CATEGORIA"` sen descartar participantes[cite: 9].
-  * *Tempos (`tempo`)*: Conversión de `HH:MM:SS` ou `MM:SS` a segundos (`float64`). Os rexistros faltantes, con formato inválido ou fóra de rango biolóxico convértense a `NaN` mantendo a fila do corredor para non alterar os conteos de participación[cite: 9].
-  * *Datas (`fecha`)*: Estandarización ao formato estrito `dd/mm/yyyy`[cite: 7, 9].
-* **`src/limpeza/limpador.py`**: Orquestra o pipeline completo de limpeza e eliminación de duplicados para carreiras individuais, inscritos e metadatos[cite: 7].
-* **`src/limpeza/perfilado.py`**: Xera o perfilado previo de calidade e realiza a auditoría final de esquema, tipos de datos (`dtypes`), nulos e normalización sobre `datos/external/` sen expoñer nomes nin apelidos[cite: 10].
-* **`src/main.py`**: Punto de entrada único para executar o pipeline completo por liña de comandos[cite: 8].
+  * *Desagregación de columnas mesturadas*: Separación mediante expresións regulares de `p_sexo` (ex. `M-3` $\rightarrow$ `sexo="M"`, `p_sexo=3`) e `p_categoria` (ex. `MS2M-1` $\rightarrow$ `categoria="MS2M"`, rescate de `sexo` se faltaba e `p_categoria=1`).
+  * *Categorías especiais*: Unificación de variantes baixo `"ESPECIAL"` e `"SEN CATEGORIA"` sen descartar participantes.
+  * *Tempos (`tempo`)*: Conversión de `HH:MM:SS` ou `MM:SS` a segundos (`float64`). Os rexistros faltantes, con formato inválido ou fóra de rango biolóxico convértense a `NaN` mantendo a fila do corredor para non alterar os conteos de participación.
+  * *Datas (`fecha`)*: Estandarización ao formato estrito `dd/mm/yyyy`.
+* **`src/limpeza/limpador.py`**: Orquestra o pipeline completo de limpeza e eliminación de duplicados para carreiras individuais, inscritos, metadatos e meteoroloxía.
+* **`src/limpeza/perfilado.py`**: Xera o perfilado previo de calidade e realiza a auditoría final de esquema, tipos de datos (`dtypes`), nulos e normalización sobre `datos/external/` sen expoñer nomes nin apelidos.
+  - *Meteoroloxía (`temperatura_c`, `precipitacion_mm`, `chuvia`)*: Validación de códigos de MeteoGalicia e limiares físicos (convertendo medicións inválidas a `NaN`) e cálculo da variable booleana `chuvia`.
 
-### Execución
 
-1. **Dende a terminal** (na raíz do proxecto, coa contorna virtual activada):
-   ```bash
-   python -m src.main
-   ```
 
-## Partes opcionales
+## Partes opcionáis
 
 ### O1. Meteorología — Descarga de datos
 
@@ -299,7 +294,7 @@ No se necesitan nuevas dependencias, claves de API ni variables de entorno.
 
 #### Contrato de datos
 
-Archivo generado: `datos/external/meteoroloxia_raw.csv`.
+Archivo generado: `datos/interim/meteoroloxia_raw.csv`.
 
 | Campo | Descripción |
 |---|---|
@@ -361,6 +356,39 @@ Los datos representan la temperatura media y la precipitación acumulada del dí
 Se utiliza una misma estación meteorológica como referencia para las seis carreras, por lo que pueden existir pequeñas diferencias respecto a las condiciones de cada recorrido.
 
 El reducido número de carreras analizadas limita las conclusiones estadísticas y no permite establecer relaciones causales entre las condiciones meteorológicas y la participación o el rendimiento.
+
+
+### O1. Meteoroloxía — Limpeza e calidade de datos
+
+#### Funcionamento
+
+O módulo `src/limpeza/` procesa `datos/interim/meteoroloxia_raw.csv` mediante `limpar_meteoroloxia()` e xera `datos/external/meteoroloxia_clean.csv` segundo o Contrato de Datos:
+
+- **Tipado e datas**: Conversión de `orde` a `Int64`, estandarización de `fecha` ao formato `dd/mm/yyyy` e limpeza de `id_estacion`, `validacion_temperatura` e `validacion_precipitacion` como cadeas (`string`) sen sufixos decimais.
+- **Normalización textual**: Conversión de `nome_estacion` a maiúsculas sen tildes nin espazos dobres (`CORUNA-TORRE DE HERCULES`).
+- **Control de medicións inválidas**: Validación dos códigos de MeteoGalicia (`lnCodigoValidacion`) e dos limiares físicos razoables ($-15\,^\circ\text{C}$ a $45\,^\circ\text{C}$ e $0\,\text{mm}$ a $300\,\text{mm}$), transformando medicións inválidas ou valores sentinela (como `-9999`) en `NaN` sen eliminar a fila da proba.
+- **Variable derivada (`chuvia`)**: Creación da columna booleana (`boolean`) que indica `True` cando `precipitacion_mm > 0`, `False` cando é `0.0` e `pd.NA` se falta o dato.
+
+#### Contrato de datos de saída
+
+Arquivo xerado: `datos/external/meteoroloxia_clean.csv`.
+
+| Campo | Tipo (`dtype`) | Descrición |
+| :--- | :--- | :--- |
+| `orde` | `Int64` | Orde da carreira dentro do circuíto. |
+| `fecha` | `string` | Data da proba en formato `dd/mm/yyyy`. |
+| `id_estacion` | `string` | Identificador da estación meteorolóxica (`10157`). |
+| `nome_estacion` | `string` | Nome normalizado da estación (`CORUNA-TORRE DE HERCULES`). |
+| `temperatura_c` | `float64` | Temperatura media diaria en graos Celsius. |
+| `precipitacion_mm` | `float64` | Precipitación acumulada diaria en milímetros. |
+| `validacion_temperatura` | `string` | Código de validación da temperatura (`1`). |
+| `validacion_precipitacion` | `string` | Código de validación da precipitación (`1`). |
+| `chuvia` | `boolean` | Indicador booleano de precipitación (`True` nas carreiras 1, 2, 3 e 6; `False` nas 4 e 5). |
+
+#### Validación
+
+O ficheiro `meteoroloxia_clean.csv` superou a auditoría automática de esquema, tipos e normalización (`auditar_taboa_clean` en `notebooks/02_calidade_e_limpeza.ipynb`) e as probas unitarias en `tests/test_limpeza.py` (probando medicións válidas, códigos inválidos `9`/`0` e valores sentinela).
+
 
 ### O2. San Silvestre — Descarga de datos
 
