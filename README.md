@@ -221,6 +221,15 @@ Las funciones se han ejecutado y comprobado progresivamente en el entorno local,
 
 No se han compartido nombres, apellidos ni registros personales reales con la herramienta de inteligencia artificial. Las pruebas automatizadas se han realizado utilizando datos ficticios.
 
+En la parte opcional de meteorología se ha utilizado ChatGPT como apoyo para comprender la estructura de la API de MeteoGalicia, reutilizar el código de descarga existente, desarrollar las funciones de extracción y preparar las pruebas automatizadas.
+
+Las respuestas de la API se han comprobado mediante Postman y Python, verificando los resultados reales, el cumplimiento del contrato de datos y la reproducibilidad del proceso mediante la caché local.
+
+En la parte opcional de San Silvestre se ha utilizado ChatGPT como apoyo para analizar la estructura de la web, refactorizar el motor de descarga, reutilizar funciones existentes y diseñar las pruebas automatizadas.
+
+Se han revisado y corregido los errores detectados durante el desarrollo y se ha comprobado la retrocompatibilidad con los datos originales de Coruña Corre.
+
+La extracción real, las pruebas unitarias y las comprobaciones de reproducibilidad se han ejecutado y verificado en el entorno local. No se han compartido datos personales con el asistente de IA.
 
 ## Calidade e Limpeza de Datos (`src/limpeza`)
 
@@ -245,7 +254,248 @@ Este módulo encárgase de perfilar, limpar, normalizar e auditar os datos en br
 1. **Dende a terminal** (na raíz do proxecto, coa contorna virtual activada):
    ```bash
    python -m src.main
+   ```
 
 ## Análise de datos
 
 O análise de datos podese atopar no cuaderno `analise` na carpeta `notebooks`. Para poder executar o cuaderno en caso de que non mostre as execucións, será necesario executar primeiro o script `main.py` para obter os datos.
+
+## Partes opcionales
+
+### O1. Meteorología — Descarga de datos
+
+#### Fuente de datos
+
+Para obtener los datos meteorológicos históricos se utiliza la API pública de MeteoGalicia, concretamente el servicio de datos diarios de estaciones meteorológicas.
+
+- Fuente: MeteoGalicia (Xunta de Galicia).
+- Estación: Coruña-Torre de Hércules.
+- Identificador de estación: 10157.
+- Fecha de descarga: 03/12/2026.
+- Temperatura media diaria: `TA_AVG_1.5m`.
+- Precipitación acumulada diaria: `PP_SUM_1.5m`.
+
+[Documentación de la API](https://www.meteogalicia.gal/datosred/infoweb/meteo/docs/rss/JSON_EstacionsDiarios_es.pdf)
+
+#### Funcionamiento
+
+El módulo `src/descarga/meteoroloxia.py` obtiene automáticamente las fechas de las seis carreras a partir de `datos/interim/carreiras_raw.csv`.
+
+Para realizar las peticiones HTTP se reutiliza la función `descargar()` de `scraper.py`, manteniendo el User-Agent propio, el timeout de 20 segundos, la pausa de 1,5 segundos y el sistema de caché local.
+
+Las respuestas originales de la API se almacenan en formato JSON en `datos/raw/meteoroloxia/`.
+
+Las mediciones se identifican mediante el código del parámetro, sin depender de su posición en la respuesta. También se comprueba que la fecha y la estación coincidan con las solicitadas.
+
+Se conservan los códigos de validación originales de MeteoGalicia para su posterior tratamiento durante la fase de limpieza.
+
+#### Ejecución
+
+Desde la raíz del proyecto, con el entorno virtual activado:
+
+```bash
+python -m src.descarga.meteoroloxia
+```
+
+Es necesario disponer previamente del archivo `datos/interim/carreiras_raw.csv`, generado durante la fase de descarga principal.
+
+No se necesitan nuevas dependencias, claves de API ni variables de entorno.
+
+#### Contrato de datos
+
+Archivo generado: `datos/external/meteoroloxia_raw.csv`.
+
+| Campo | Descripción |
+|---|---|
+| orde | Orden de la carrera dentro del circuito. |
+| fecha | Fecha de celebración en formato dd/mm/yyyy. |
+| id_estacion | Identificador de la estación meteorológica. |
+| nome_estacion | Nombre de la estación. |
+| temperatura_c | Temperatura media diaria en grados Celsius. |
+| precipitacion_mm | Precipitación acumulada diaria en milímetros. |
+| validacion_temperatura | Código de validación de la temperatura. |
+| validacion_precipitacion | Código de validación de la precipitación. |
+
+El CSV se genera con codificación UTF-8, separador de coma y sin índice de pandas.
+
+#### Resultados obtenidos
+
+| Carrera | Fecha | Temperatura (°C) | Precipitación (mm) |
+|---|---|---:|---:|
+| Torre de Hércules | 14/03/2026 | 11.92 | 2.6 |
+| Matogrande - Xuxán | 12/04/2026 | 11.05 | 5.9 |
+| San Pedro de Visma | 10/05/2026 | 14.18 | 17.5 |
+| Os Rosales | 31/05/2026 | 17.75 | 0.0 |
+| Volta a Oza | 13/09/2026 | 20.69 | 0.0 |
+| Ventorrillo | 25/10/2026 | 18.19 | 0.3 |
+
+Se han obtenido seis registros meteorológicos, con ocho columnas y sin valores ausentes.
+
+Las doce mediciones presentan un código de validación 1 (válido original).
+
+#### Pruebas y validación
+
+Se han implementado ocho pruebas unitarias en `tests/test_meteoroloxia.py` para comprobar:
+
+- Construcción de las URLs de consulta.
+- Lectura y ordenación de las carreras.
+- Detección de carreras repetidas.
+- Extracción de las mediciones.
+- Tratamiento de mediciones ausentes.
+- Detección de fechas incorrectas.
+- Detección de estaciones incorrectas.
+- Descarga e interpretación de respuestas JSON simuladas.
+
+Para ejecutar las pruebas:
+
+```bash
+python -m unittest discover -s tests -p "test_meteoroloxia.py" -v
+```
+
+Resultado: 8 pruebas superadas y 0 errores.
+
+También se han ejecutado correctamente las ocho pruebas de la descarga original.
+
+Se ha comprobado la reproducibilidad del proceso bloqueando las peticiones HTTP mediante unittest.mock. El programa ha regenerado un CSV idéntico al original utilizando exclusivamente la caché local, sin realizar peticiones HTTP.
+
+#### Limitaciones
+
+Los datos representan la temperatura media y la precipitación acumulada del día completo, no exclusivamente de las horas durante las que se celebra cada carrera.
+
+Se utiliza una misma estación meteorológica como referencia para las seis carreras, por lo que pueden existir pequeñas diferencias respecto a las condiciones de cada recorrido.
+
+El reducido número de carreras analizadas limita las conclusiones estadísticas y no permite establecer relaciones causales entre las condiciones meteorológicas y la participación o el rendimiento.
+
+### O2. San Silvestre — Descarga de datos
+
+#### Fuente de datos y legalidad
+
+- Web: https://sansilvestrecoruna.com/
+- Edición seleccionada: 2025.
+- Fecha de celebración: 31/12/2025.
+- Fecha de descarga: 03/12/2026.
+- Evento: SAN SILVESTRE A CORUÑA 2025.
+- Competición: Carrera principal (Absoluta y Andaina).
+
+Se ha comprobado el archivo robots.txt del dominio, obteniendo una redirección a la versión en gallego y una respuesta HTTP 404.
+
+La ausencia de robots.txt no implica autorización para reutilizar los datos. El docente ha confirmado que la autorización para la extracción académica incluye esta fuente.
+
+Se mantienen las medidas de extracción responsable utilizadas en la parte obligatoria: User-Agent propio, timeout de 20 segundos, pausa de 1,5 segundos entre peticiones y caché local.
+
+#### Refactorización y reutilización de código
+
+Para evitar duplicar código, se ha refactorizado la función descargar_resultados() del módulo src/descarga/carreiras.py.
+
+La nueva función descargar_clasificacion() permite parametrizar:
+
+- URL inicial de la clasificación.
+- Carpeta de almacenamiento de los HTML originales.
+- Prefijo de los archivos de caché.
+- Ruta del CSV de salida.
+
+Se mantiene la función descargar_resultados() como interfaz compatible con el pipeline original de Coruña Corre.
+
+También se reutilizan las funciones obtener_soup(), extraer_filas() y obtener_siguiente_pagina(), conservando las validaciones de paginación, contenido repetido y coherencia del número de filas.
+
+La refactorización se ha validado regenerando los seis CSV originales de Coruña Corre en un directorio temporal:
+
+- 6 carreras comprobadas.
+- 5390 participaciones.
+- 6 CSV idénticos a los originales.
+- 0 peticiones HTTP.
+- Archivos originales no modificados.
+
+#### Funcionamiento
+
+El módulo src/descarga/san_silvestre.py localiza automáticamente la edición de 2025 desde el histórico de resultados.
+
+Posteriormente descubre el enlace de la carrera principal, excluyendo las modalidades independientes de Marcha Nórdica y CanSilvestre.
+
+Se recorren todas las páginas de resultados hasta finalizar la paginación, sin establecer manualmente el número de páginas ni de participantes.
+
+Los HTML originales se almacenan en datos/raw/san_silvestre/.
+
+#### Ejecución
+
+Desde la raíz del proyecto, con el entorno virtual activado:
+
+```bash
+python -m src.descarga.san_silvestre
+```
+
+La descarga es independiente del pipeline principal y no necesita nuevas dependencias ni variables de entorno.
+
+#### Contrato de datos
+
+Archivo generado: datos/interim/san_silvestre_raw.csv.
+
+| Campo | Descripción |
+|---|---|
+| puesto | Posición en la clasificación publicada. |
+| dorsal | Dorsal de la persona participante. |
+| nome | Nombre original. |
+| apelidos | Apellidos originales. |
+| p_sexo | Posición y código de sexo publicados. |
+| p_categoria | Posición y código de categoría publicados. |
+| tempo | Tiempo original publicado. |
+
+Se conservan los valores originales de la fuente, sin realizar transformaciones correspondientes a la fase de limpieza.
+
+El CSV utiliza codificación UTF-8, separador de coma y no incluye el índice de pandas.
+
+#### Resultados obtenidos
+
+| Indicador | Resultado |
+|---|---:|
+| Páginas de resultados | 215 |
+| Filas por página completa | 25 |
+| Filas de la última página | 16 |
+| Resultados extraídos | 5366 |
+| Columnas | 7 |
+| Dorsales distintos | 5366 |
+| Filas duplicadas | 0 |
+| Campos vacíos | 0 |
+| Tamaño de los HTML almacenados | 24 MB |
+| Tamaño aproximado del CSV | 293 KB |
+
+#### Pruebas y validación
+
+Se han implementado seis pruebas en tests/test_san_silvestre.py:
+
+- Descubrimiento de la edición correcta.
+- Descubrimiento de la carrera principal.
+- Detección de ediciones ausentes.
+- Detección de competiciones ambiguas.
+- Ejecución completa mediante HTML ficticios.
+- Detección de páginas repetidas.
+
+Para ejecutar las pruebas:
+
+```bash
+python -m unittest discover -s tests -p "test_san_silvestre.py" -v
+```
+
+Resultado: 6 pruebas superadas y 0 errores.
+
+También se han ejecutado correctamente las 8 pruebas originales de descarga.
+
+Se ha validado la reproducibilidad del proceso bloqueando las peticiones HTTP y regenerando el CSV en un directorio temporal a partir de la caché real.
+
+El CSV obtenido contiene los mismos 5366 registros y es idéntico byte a byte al original.
+
+#### Protección de datos
+
+Los HTML originales y los CSV contienen datos personales y permanecen exclusivamente en el entorno local.
+
+Las carpetas datos/raw/ y datos/interim/ están excluidas del control de versiones mediante .gitignore.
+
+Las pruebas automatizadas utilizan exclusivamente datos ficticios.
+
+#### Limitaciones
+
+La clasificación principal incluye tanto la categoría Absoluta como la Andaina, con participantes nacidos en 2014 y anteriores.
+
+Las categorías de edad pueden diferir de las utilizadas en Coruña Corre, por lo que su equivalencia deberá estudiarse durante la limpieza.
+
+Los dorsales no constituyen una clave común entre ambas competiciones. La vinculación posterior deberá basarse en nombres normalizados y pseudonimizados, teniendo en cuenta posibles homónimos, errores ortográficos y coincidencias ambiguas.
