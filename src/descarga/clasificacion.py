@@ -171,7 +171,8 @@ def extraer_filas_oficial(soup):
 
     # Equivalencias de cabeceras utilizadas por la web
     equivalencias = {
-        "desempate1": "Nº Pruebas"
+        "desempate1": "Nº Pruebas",
+        "Nº carreras": "Nº Pruebas",
     }
 
     # Localizar la tabla mediante sus cabeceras

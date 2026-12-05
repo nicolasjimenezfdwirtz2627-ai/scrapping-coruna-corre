@@ -119,11 +119,11 @@ class TestClasificacion(unittest.TestCase):
         self.assertEqual(filas[0]["num_probas"], "7,00")
 
     def test_equivalencia_cabeceras(self):
-        """Ambas variantes producen los mismos datos."""
+        """Las tres variantes producen los mismos datos."""
 
         resultados = []
 
-        for cabecera in ("desempate1", "Nº Pruebas"):
+        for cabecera in ("desempate1", "Nº Pruebas", "Nº carreras"):
 
             soup = BeautifulSoup(
                 self.crear_html(cabecera),
@@ -135,6 +135,7 @@ class TestClasificacion(unittest.TestCase):
             )
 
         self.assertEqual(resultados[0], resultados[1])
+        self.assertEqual(resultados[0], resultados[2])
 
     def test_cabecera_incorrecta(self):
         """Rechaza tablas con columnas desconocidas."""
