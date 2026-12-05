@@ -7,7 +7,8 @@ from .carreiras import (
     descubrir_absolutas,
     obtener_info_carreira,
     extraer_fecha,
-    extraer_distancia
+    extraer_distancia,
+    descargar_clasificacion
 )
 
 
@@ -185,6 +186,57 @@ def descargar_distancias_2026():
     return df
 
 
+def descargar_resultados_2025(carreiras):
+    """Descarga las siete clasificaciones absolutas de 2025."""
+
+    print("\n=== RESULTADOS HISTÓRICOS DE 2025 ===")
+
+    if len(carreiras) != NUM_CARREIRAS_2025:
+        raise ValueError("Número incorrecto de carreras.")
+
+    if [c["orde"] for c in carreiras] != list(
+        range(1, NUM_CARREIRAS_2025 + 1)
+    ):
+        raise ValueError("Orden de carreras incorrecto.")
+
+    resumen = []
+
+    for carreira in carreiras:
+
+        orde = carreira["orde"]
+
+        print(f"\n=== CARRERA HISTÓRICA {orde} ===")
+        print(carreira["nome"])
+
+        df = descargar_clasificacion(
+            url=carreira["url_absoluta"],
+            carpeta_raw=RAW_2025,
+            prefijo=f"carreira_{orde:02d}_resultados",
+            destino_csv=(
+                INTERIM_2025 / f"carreira_{orde:02d}_raw.csv"
+            )
+        )
+
+        resumen.append({
+            "orde": orde,
+            "nome": carreira["nome"],
+            "participacions": len(df)
+        })
+
+    df_resumen = pd.DataFrame(resumen)
+
+    print("\n=== RESUMEN GLOBAL DE 2025 ===")
+    print(df_resumen.to_string(index=False))
+
+    print(f"\nCarreras procesadas: {len(df_resumen)}")
+    print(
+        "Participaciones totales:",
+        df_resumen["participacions"].sum()
+    )
+
+    return df_resumen
+
+
 if __name__ == "__main__":
 
     carreiras = descubrir_edicion_anterior()
@@ -192,3 +244,5 @@ if __name__ == "__main__":
     descargar_metadatos_2025(carreiras)
 
     descargar_distancias_2026()
+
+    descargar_resultados_2025(carreiras)

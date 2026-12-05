@@ -202,5 +202,66 @@ class TestEdicionAnterior(unittest.TestCase):
         self.assertEqual(df.iloc[0]["fecha"], "15/03/2025")
 
 
+    def test_descarga_historica_completa(self):
+        """Genera siete CSV históricos sin acceder a la web."""
+
+        import src.descarga.edicion_anterior as historico
+
+        carpeta = self.raw / "edicion_2025"
+        salida = self.raw / "interim_2025"
+
+        self.preparar_edicion(2025, carpeta)
+
+        html = """
+        <table>
+            <thead>
+                <tr>
+                    <th>Puesto</th>
+                    <th>Dorsal</th>
+                    <th>Nombre</th>
+                    <th>Apellidos</th>
+                    <th>P. Sexo</th>
+                    <th>P. Categoría</th>
+                    <th>Tiempo</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>1</td>
+                    <td>100</td>
+                    <td>Nome ficticio</td>
+                    <td>Apelido ficticio</td>
+                    <td>1-M</td>
+                    <td>1-SNRM</td>
+                    <td>00:25:00</td>
+                </tr>
+            </tbody>
+        </table>
+        """
+
+        for i in range(1, 8):
+            archivo = carpeta / (
+                f"carreira_{i:02d}_resultados_p001.html"
+            )
+            archivo.write_text(html, encoding="utf-8")
+
+        with patch.object(historico, "RAW_2025", carpeta):
+            with patch.object(historico, "INTERIM_2025", salida):
+
+                carreiras = historico.descubrir_edicion_anterior()
+
+                resumen = historico.descargar_resultados_2025(
+                    carreiras
+                )
+
+        self.assertEqual(len(resumen), 7)
+        self.assertEqual(resumen["participacions"].sum(), 7)
+
+        self.assertEqual(
+            len(list(salida.glob("*_raw.csv"))),
+            7
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
