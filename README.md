@@ -270,12 +270,7 @@ Este módulo encárgase de perfilar, limpar, normalizar e auditar os datos en br
 * **`src/limpeza/perfilado.py`**: Xera o perfilado previo de calidade e realiza a auditoría final de esquema, tipos de datos (`dtypes`), nulos e normalización sobre `datos/external/` sen expoñer nomes nin apelidos[cite: 10].
 * **`src/main.py`**: Punto de entrada único para executar o pipeline completo por liña de comandos[cite: 8].
 
-### Execución
 
-1. **Dende a terminal** (na raíz do proxecto, coa contorna virtual activada):
-   ```bash
-   python -m src.main
-   ```
 
 ## Análise de datos
 
