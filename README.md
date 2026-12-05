@@ -230,6 +230,16 @@ En la parte opcional de San Silvestre se ha utilizado ChatGPT como apoyo para an
 Se han revisado y corregido los errores detectados durante el desarrollo y se ha comprobado la retrocompatibilidad con los datos originales de Coruña Corre.
 
 La extracción real, las pruebas unitarias y las comprobaciones de reproducibilidad se han ejecutado y verificado en el entorno local. No se han compartido datos personales con el asistente de IA.
+En la parte opcional de edición anterior (O3), se utilizó
+inteligencia artificial como herramienta de apoyo para
+planificar la refactorización de las funciones existentes,
+comprender las expresiones regulares utilizadas en la extracción
+de metadatos, detectar errores, diseñar pruebas automatizadas
+y revisar la documentación.
+
+La implementación, ejecución de las descargas, comprobación
+de los resultados reales y validación de la reproducibilidad
+se realizaron en el entorno local de desarrollo.
 
 ## Calidade e Limpeza de Datos (`src/limpeza`)
 
@@ -251,7 +261,11 @@ Este módulo encárgase de perfilar, limpar, normalizar e auditar os datos en br
 
 
 
-## Partes opcionáis
+## Análise de datos
+
+O análise de datos podese atopar no cuaderno `analise` na carpeta `notebooks`. Para poder executar o cuaderno en caso de que non mostre as execucións, será necesario executar primeiro o script `main.py` para obter os datos.
+
+## Partes opcionales
 
 ### O1. Meteorología — Descarga de datos
 
@@ -523,3 +537,171 @@ La clasificación principal incluye tanto la categoría Absoluta como la Andaina
 Las categorías de edad pueden diferir de las utilizadas en Coruña Corre, por lo que su equivalencia deberá estudiarse durante la limpieza.
 
 Los dorsales no constituyen una clave común entre ambas competiciones. La vinculación posterior deberá basarse en nombres normalizados y pseudonimizados, teniendo en cuenta posibles homónimos, errores ortográficos y coincidencias ambiguas.
+
+### O3. Edición anterior — Descarga de datos
+
+#### Fuente de datos
+
+Se utiliza el histórico oficial del circuito Coruña Corre:
+
+- Edición 2025: https://corunacorre.com/es/web/resultado/edicion-58
+- Edición 2026: https://corunacorre.com/es/web/resultado/edicion-63
+
+Se descargan las siete carreras de la edición 2025,
+seleccionando exclusivamente sus clasificaciones absolutas.
+
+#### Refactorización y reutilización de código
+
+Se generalizan las funciones de descubrimiento de carreras,
+categorías y extracción de metadatos de `carreiras.py`,
+permitiendo trabajar con diferentes ediciones sin duplicar código.
+
+Las funciones conservan su comportamiento original cuando
+se ejecutan sin parámetros adicionales.
+
+Se reutiliza el motor genérico `descargar_clasificacion()`,
+desarrollado durante la parte opcional O2.
+
+También se separa la obtención del HTML informativo de la
+extracción de fechas y distancias, permitiendo reutilizar
+la misma respuesta para ambos datos.
+
+#### Funcionamiento
+
+1. Descubrimiento de las siete carreras de 2025.
+2. Localización automática de sus categorías absolutas.
+3. Extracción de fechas y distancias oficiales.
+4. Extracción de las distancias de las seis carreras de 2026.
+5. Descarga paginada de los resultados históricos.
+6. Generación de los CSV conforme al contrato de datos.
+
+Se mantienen las medidas de descarga responsable:
+User-Agent identificativo, pausa de 1,5 segundos,
+timeout de 20 segundos y reutilización de la caché local.
+
+#### Ejecución
+
+Desde la raíz del proyecto, con el entorno virtual activado:
+
+```bash
+python -m src.descarga.edicion_anterior
+```
+
+#### Contrato de datos
+
+Los HTML originales de 2025 se almacenan en:
+
+`datos/raw/edicion_2025/`
+
+Los CSV históricos se almacenan en:
+
+`datos/interim/edicion_2025/`
+
+| Archivo | Columnas |
+|---|---|
+| carreira_01_raw.csv a carreira_07_raw.csv | puesto, dorsal, nome, apelidos, p_sexo, p_categoria, tempo |
+| carreiras_raw.csv | orde, nome, fecha, distancia_m |
+
+También se genera el archivo:
+
+`datos/interim/distancias_2026_raw.csv`
+
+Con las columnas:
+
+- orde
+- distancia_m
+
+Todos los CSV utilizan codificación UTF-8 y separador coma.
+
+#### Resultados obtenidos
+
+| Carrera | Fecha | Distancia (m) | Páginas | Participaciones |
+|---|---|---:|---:|---:|
+| Torre de Hércules | 15/03/2025 | 6625 | 63 | 1562 |
+| Matogrande - Xuxán | 06/04/2025 | 6510 | 38 | 930 |
+| San Pedro de Visma | 11/05/2025 | 6490 | 26 | 646 |
+| Os Rosales | 01/06/2025 | 5935 | 32 | 798 |
+| Volta a Oza | 14/09/2025 | 6250 | 27 | 653 |
+| Ventorrillo | 26/10/2025 | 5050 | 29 | 701 |
+| Novo Mesoiro | 23/11/2025 | 5535 | 23 | 567 |
+| **Total** | | | **238** | **5857** |
+
+Se han generado nueve CSV:
+
+- Siete archivos de resultados históricos.
+- Un archivo de metadatos de 2025.
+- Un archivo de distancias de 2026.
+
+Las siete clasificaciones presentan cero filas completamente
+duplicadas y cero campos vacíos.
+
+#### Comparación de distancias
+
+| Carrera | 2025 (m) | 2026 (m) |
+|---|---:|---:|
+| Torre de Hércules | 6625 | 6625 |
+| Matogrande | 6510 | 6540 |
+| San Pedro de Visma | 6490 | 6395 |
+| Os Rosales | 5935 | 5935 |
+| Volta a Oza | 6250 | 6250 |
+| Ventorrillo | 5050 | 5850 |
+
+Las diferencias de distancia justifican la utilización
+del ritmo en segundos por kilómetro durante el análisis
+comparativo, en lugar de comparar directamente los tiempos.
+
+#### Pruebas y validación
+
+Se incorporan ocho nuevas pruebas automatizadas en
+`tests/test_edicion_anterior.py`.
+
+Estas pruebas comprueban:
+
+- Retrocompatibilidad con la edición 2026.
+- Descubrimiento de la edición histórica.
+- Extracción de fechas y distancias.
+- Detección de distancias ausentes o ambiguas.
+- Extracción de metadatos desde caché.
+- Generación de las siete clasificaciones históricas.
+
+Se han superado las 30 pruebas automatizadas de descarga:
+
+- Descarga original: 8 pruebas.
+- Meteorología: 8 pruebas.
+- San Silvestre: 6 pruebas.
+- Edición anterior: 8 pruebas.
+
+Adicionalmente, se regeneraron los nueve CSV reales en
+un directorio temporal, obteniendo archivos idénticos
+byte a byte a los originales.
+
+Durante esta comprobación se bloquearon las peticiones HTTP,
+confirmando que todo el proceso puede reproducirse desde
+la caché local.
+
+Los archivos originales permanecieron intactos y se comprobó
+la compatibilidad de los metadatos de 2026.
+
+#### Protección de datos
+
+Los HTML y CSV con datos personales permanecen exclusivamente
+en el entorno local y están excluidos mediante `.gitignore`.
+
+Las pruebas automatizadas utilizan datos ficticios.
+
+#### Limitaciones
+
+La edición histórica incluye siete carreras, mientras que
+la parte obligatoria de 2026 incluye seis.
+
+Para realizar comparaciones equivalentes deben seleccionarse
+las carreras comunes a ambas ediciones.
+
+Los dorsales no constituyen una clave común entre diferentes
+ediciones. La identificación de participantes deberá realizarse
+durante la integración mediante criterios de normalización y
+pseudonimización, contemplando posibles coincidencias ambiguas.
+
+El ritmo por kilómetro permite ajustar las diferencias de
+distancia, aunque no elimina otros factores como el desnivel,
+las características del recorrido o las condiciones ambientales.
