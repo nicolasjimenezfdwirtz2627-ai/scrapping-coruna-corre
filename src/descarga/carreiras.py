@@ -302,8 +302,17 @@ def descargar_resultados(carreira):
     )
 
 
-def descargar_clasificacion(url, carpeta_raw, prefijo, destino_csv):
+def descargar_clasificacion(
+    url,
+    carpeta_raw,
+    prefijo,
+    destino_csv,
+    extractor=None
+):
     """Motor genérico de descarga de clasificaciones deportivas."""
+
+    if extractor is None:
+        extractor = extraer_filas
 
     pagina = 1
     resultados = []
@@ -328,7 +337,7 @@ def descargar_clasificacion(url, carpeta_raw, prefijo, destino_csv):
         soup = obtener_soup(url, destino)
 
         # Extraer las filas de la página
-        filas = extraer_filas(soup)
+        filas = extractor(soup)
 
         if not filas:
             raise ValueError(f"La página {pagina} no contiene resultados.")
