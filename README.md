@@ -751,3 +751,28 @@ pseudonimización, contemplando posibles coincidencias ambiguas.
 El ritmo por kilómetro permite ajustar las diferencias de
 distancia, aunque no elimina otros factores como el desnivel,
 las características del recorrido o las condiciones ambientales.
+
+
+### O3. Edición anterior — Limpeza e calidade de datos
+
+#### Funcionamento
+
+O módulo `src/limpeza/` procesa os datos históricos de 2025 (`datos/interim/edicion_2025/`) e as distancias oficiais de 2026 (`datos/interim/distancias_2026_raw.csv`) xerando os 9 ficheiros limpos en `datos/external/` segundo o Contrato de Datos:
+
+- **Metadatos históricos (`limpar_carreiras_2025()`) e distancias 2026 (`limpar_distancias_2026()`)**: Tipado estrito de `orde` e `distancia_m` a `Int64`, normalización de `nome` a maiúsculas sen tildes e estandarización de `fecha` ao formato `dd/mm/yyyy`.
+- **Clasificacións históricas de 2025 (`carreira_01_clean.csv` a `carreira_07_clean.csv`)**: Reutilización de `limpar_carreira()` sobre os 5.857 rexistros das sete probas para separar sexo, categoría e postos, normalizar nomes e apelidos e mapear os 24 rexistros sen categoría (`"NO"` / `"—"`) como `"SEN CATEGORIA"` mantendo `NaN` en `sexo` e `p_sexo`.
+- **Control de tempos anómalos**: Detección e conversión a `NaN` de 6 rexistros con tempos superiores a 10 horas (`10:28:19` a `10:51:54`) na carreira 5 (Volta a Oza 2025) debidos a erros de lectura de chip, conservando as filas para non alterar a participación.
+
+#### Contrato de datos de saída
+
+Arquivos xerados en `datos/external/`:
+
+| Arquivo | Columnas e tipos (`dtype`) |
+| :--- | :--- |
+| `edicion_2025/carreira_01_clean.csv` a `carreira_07_clean.csv` | `p_absoluto` (`Int64`), `dorsal` (`string`), `nome` (`string`), `apelidos` (`string`), `sexo` (`string`), `p_sexo` (`Int64`), `categoria` (`string`), `p_categoria` (`Int64`), `tempo` (`float64`) |
+| `edicion_2025/carreiras_clean.csv` | `orde` (`Int64`), `nome` (`string`), `fecha` (`string`), `distancia_m` (`Int64`) |
+| `distancias_2026_clean.csv` | `orde` (`Int64`), `distancia_m` (`Int64`) |
+
+#### Validación
+
+Os 9 ficheiros xerados (5.857 participacións históricas de 2025, 7 metadatos de 2025 e 6 distancias de 2026) superaron a auditoría automática de esquema, tipos e normalización (`auditar_taboa_clean` en `notebooks/02_calidade_e_limpeza.ipynb`).

@@ -26,6 +26,10 @@ COLS_CARREIRAS_CLEAN = ["orde", "nome", "fecha"]
 TEMPO_MIN_SEGUNDOS = 600     # 10 min
 TEMPO_MAX_SEGUNDOS = 14400   # 4 horas
 
+
+COLS_CARREIRAS_2025_CLEAN = ["orde", "nome", "fecha", "distancia_m"]
+COLS_DISTANCIAS_2026_CLEAN = ["orde", "distancia_m"]
+
 # Esquema final esixido polo Contrato de Datos para meteoroloxía
 COLS_METEOROLOXIA_CLEAN = [
     "orde",

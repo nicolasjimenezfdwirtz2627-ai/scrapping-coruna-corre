@@ -4,6 +4,8 @@ from pathlib import Path
 import pandas as pd
 from src.limpeza.config import (
     COLS_CARREIRA_CLEAN,
+    COLS_CARREIRAS_2025_CLEAN,
+    COLS_DISTANCIAS_2026_CLEAN,
     COLS_CARREIRAS_CLEAN,
     COLS_INSCRITOS_CLEAN,
     COLS_METEOROLOXIA_CLEAN,
@@ -129,8 +131,35 @@ def executar_pipeline_limpeza(interim_dir: Path, external_dir: Path) -> None:
         df_ss = pd.read_csv(ruta_ss, dtype={"dorsal": str})
         limpar_san_silvestre(df_ss).to_csv(external_dir / "san_silvestre_clean.csv", index=False)
 
-    # 5. Resultados de cada carreira (todos os CSVs agás inscritos, carreiras, meteoroloxia e san_silvestre)
-    excluidos = {"inscritos_raw.csv", "carreiras_raw.csv", "meteoroloxia_raw.csv", "san_silvestre_raw.csv"}
+    # 5. Edición anterior 2025 e distancias 2026 (O3)
+    ruta_dist_2026 = interim_dir / "distancias_2026_raw.csv"
+    if ruta_dist_2026.exists():
+        df_d26 = pd.read_csv(ruta_dist_2026)
+        limpar_distancias_2026(df_d26).to_csv(external_dir / "distancias_2026_clean.csv", index=False)
+
+    dir_2025_in = interim_dir / "edicion_2025"
+    if dir_2025_in.exists():
+        dir_2025_out = external_dir / "edicion_2025"
+        dir_2025_out.mkdir(parents=True, exist_ok=True)
+
+        ruta_carr_2025 = dir_2025_in / "carreiras_raw.csv"
+        if ruta_carr_2025.exists():
+            df_c25 = pd.read_csv(ruta_carr_2025)
+            limpar_carreiras_2025(df_c25).to_csv(dir_2025_out / "carreiras_clean.csv", index=False)
+
+        for ruta_raw in sorted(dir_2025_in.glob("carreira_*_raw.csv")):
+            nome_clean = ruta_raw.name.replace("_raw.csv", "_clean.csv")
+            df_raw = pd.read_csv(ruta_raw, dtype={"dorsal": str})
+            limpar_carreira(df_raw).to_csv(dir_2025_out / nome_clean, index=False)
+
+    # 6. Resultados de cada carreira de 2026
+    excluidos = {
+        "inscritos_raw.csv",
+        "carreiras_raw.csv",
+        "meteoroloxia_raw.csv",
+        "san_silvestre_raw.csv",
+        "distancias_2026_raw.csv",
+    }
     
     for arquivo in sorted(interim_dir.glob("*.csv")):
         if arquivo.name in excluidos:
@@ -182,3 +211,23 @@ def limpar_meteoroloxia(df_raw: pd.DataFrame) -> pd.DataFrame:
 def limpar_san_silvestre(df_raw: pd.DataFrame) -> pd.DataFrame:
     """Limpa san_silvestre_raw.csv -> san_silvestre_clean.csv segundo o contrato."""
     return limpar_carreira(df_raw)
+
+
+""" Limpeza de datos de carreiras 2025 e distancias 2026 """
+
+def limpar_carreiras_2025(df_raw: pd.DataFrame) -> pd.DataFrame:
+    """Limpa edicion_2025/carreiras_raw.csv -> edicion_2025/carreiras_clean.csv."""
+    df = df_raw.copy()
+    df["orde"] = pd.to_numeric(df["orde"], errors="coerce").astype("Int64")
+    df["nome"] = df["nome"].apply(normalizar_texto).astype("string")
+    df["fecha"] = df["fecha"].apply(normalizar_fecha).astype("string")
+    df["distancia_m"] = pd.to_numeric(df["distancia_m"], errors="coerce").astype("Int64")
+    return df[COLS_CARREIRAS_2025_CLEAN].drop_duplicates().reset_index(drop=True)
+
+
+def limpar_distancias_2026(df_raw: pd.DataFrame) -> pd.DataFrame:
+    """Limpa distancias_2026_raw.csv -> distancias_2026_clean.csv."""
+    df = df_raw.copy()
+    df["orde"] = pd.to_numeric(df["orde"], errors="coerce").astype("Int64")
+    df["distancia_m"] = pd.to_numeric(df["distancia_m"], errors="coerce").astype("Int64")
+    return df[COLS_DISTANCIAS_2026_CLEAN].drop_duplicates().reset_index(drop=True)

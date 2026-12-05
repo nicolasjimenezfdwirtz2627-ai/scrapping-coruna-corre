@@ -9,6 +9,8 @@ from src.limpeza.config import (
     COLS_METEOROLOXIA_CLEAN,
     TEMPO_MAX_SEGUNDOS,
     TEMPO_MIN_SEGUNDOS,
+    COLS_CARREIRAS_2025_CLEAN,
+    COLS_DISTANCIAS_2026_CLEAN,
 )
 from src.limpeza.normalizadores import normalizar_texto, tempo_a_segundos
 
@@ -75,6 +77,12 @@ def auditar_taboa_clean(ruta_csv: Path) -> tuple[pd.DataFrame, list[str]]:
     if nome_arq == "inscritos_clean.csv":
         cols_esperadas = COLS_INSCRITOS_CLEAN
         tipos_esperados = {"nome": "string", "apelidos": "string", "dorsal": "string"}
+    elif nome_arq == "distancias_2026_clean.csv":
+        cols_esperadas = COLS_DISTANCIAS_2026_CLEAN
+        tipos_esperados = {"orde": "Int64", "distancia_m": "Int64"}
+    elif nome_arq == "carreiras_clean.csv" and ruta_csv.parent.name == "edicion_2025":
+        cols_esperadas = COLS_CARREIRAS_2025_CLEAN
+        tipos_esperados = {"orde": "Int64", "nome": "string", "fecha": "string", "distancia_m": "Int64"}
     elif nome_arq == "carreiras_clean.csv":
         cols_esperadas = COLS_CARREIRAS_CLEAN
         tipos_esperados = {"orde": "Int64", "nome": "string", "fecha": "string"}
