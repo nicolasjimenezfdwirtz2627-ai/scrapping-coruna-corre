@@ -6,10 +6,17 @@ from src.limpeza.config import (
     COLS_CARREIRA_CLEAN,
     COLS_CARREIRAS_CLEAN,
     COLS_INSCRITOS_CLEAN,
+    COLS_METEOROLOXIA_CLEAN,
+    PRECIP_MAX_MM,
+    PRECIP_MIN_MM,
+    TEMP_MAX_C,
+    TEMP_MIN_C,
     TEMPO_MAX_SEGUNDOS,
     TEMPO_MIN_SEGUNDOS,
 )
 from src.limpeza.normalizadores import (
+    calcular_chuvia,
+    limpar_medicion_meteo,
     normalizar_categoria_especial,
     normalizar_dorsal,
     normalizar_fecha,
@@ -103,8 +110,21 @@ def executar_pipeline_limpeza(interim_dir: Path, external_dir: Path) -> None:
         df_car = pd.read_csv(ruta_carreiras)
         limpar_carreiras_meta(df_car).to_csv(external_dir / "carreiras_clean.csv", index=False)
 
-    # 3. Resultados de cada carreira (todos os CSVs agás inscritos e carreiras)
-    excluidos = {"inscritos_raw.csv", "carreiras_raw.csv"}
+    # 3. Meteoroloxia (O1)
+    ruta_meteo = interim_dir / "meteoroloxia_raw.csv"
+    if ruta_meteo.exists():
+        df_met = pd.read_csv(
+            ruta_meteo,
+            dtype={
+                "id_estacion": str,
+                "validacion_temperatura": str,
+                "validacion_precipitacion": str,
+            },
+        )
+        limpar_meteoroloxia(df_met).to_csv(external_dir / "meteoroloxia_clean.csv", index=False)
+
+    # 4. Resultados de cada carreira (todos os CSVs agás inscritos, carreiras e meteoroloxia)
+    excluidos = {"inscritos_raw.csv", "carreiras_raw.csv", "meteoroloxia_raw.csv"}
     for arquivo in sorted(interim_dir.glob("*.csv")):
         if arquivo.name in excluidos:
             continue
@@ -114,3 +134,38 @@ def executar_pipeline_limpeza(interim_dir: Path, external_dir: Path) -> None:
         if nome_saida == arquivo.name:
             nome_saida = f"{arquivo.stem}_clean.csv"
         df_clean.to_csv(external_dir / nome_saida, index=False)
+
+
+
+""" Limpeza de datos meteorolóxicos """
+
+def limpar_meteoroloxia(df_raw: pd.DataFrame) -> pd.DataFrame:
+    """Limpa meteoroloxia_raw.csv -> meteoroloxia_clean.csv segundo o contrato."""
+    df = df_raw.copy()
+
+    df["orde"] = pd.to_numeric(df["orde"], errors="coerce").astype("Int64")
+    df["fecha"] = df["fecha"].apply(normalizar_fecha)
+    df["id_estacion"] = df["id_estacion"].apply(normalizar_dorsal)
+    df["nome_estacion"] = df["nome_estacion"].apply(normalizar_texto)
+
+    for col_val in ("validacion_temperatura", "validacion_precipitacion"):
+        df[col_val] = df[col_val].apply(normalizar_dorsal)
+
+    df["temperatura_c"] = df.apply(
+        lambda r: limpar_medicion_meteo(
+            r["temperatura_c"], r["validacion_temperatura"], TEMP_MIN_C, TEMP_MAX_C
+        ),
+        axis=1,
+    ).astype("float64")
+
+    df["precipitacion_mm"] = df.apply(
+        lambda r: limpar_medicion_meteo(
+            r["precipitacion_mm"], r["validacion_precipitacion"], PRECIP_MIN_MM, PRECIP_MAX_MM
+        ),
+        axis=1,
+    ).astype("float64")
+
+    df["chuvia"] = df["precipitacion_mm"].apply(calcular_chuvia).astype("boolean")
+
+    df = df[COLS_METEOROLOXIA_CLEAN].dropna(how="all").drop_duplicates().reset_index(drop=True)
+    return df
