@@ -110,6 +110,97 @@ class TestEdicionAnterior(unittest.TestCase):
             (self.raw / "carreira_01.html").exists()
         )
 
+    def test_extraer_distancia(self):
+        """Distingue la absoluta de otras categorías."""
+
+        from bs4 import BeautifulSoup
+
+        soup = BeautifulSoup("""
+            <div>PEQUES | 150 m</div>
+            <div>ABSOLUTA (2007 e anteriores) | 6625 m</div>
+            <div>ANDAINA | 4980 m</div>
+        """, "html.parser")
+
+        self.assertEqual(
+            modulo.extraer_distancia(soup),
+            6625
+        )
+
+    def test_distancia_ausente(self):
+        """No inventa distancias que no aparecen."""
+
+        from bs4 import BeautifulSoup
+
+        soup = BeautifulSoup(
+            "<div>SUB18 | 2400 m</div>",
+            "html.parser"
+        )
+
+        with self.assertRaises(ValueError):
+            modulo.extraer_distancia(soup)
+
+    def test_distancia_ambigua(self):
+        """Detecta distancias absolutas contradictorias."""
+
+        from bs4 import BeautifulSoup
+
+        soup = BeautifulSoup("""
+            <div>ABSOLUTA (2007 e anteriores) | 6000 m</div>
+            <div>ABSOLUTA (2007 e anteriores) | 7000 m</div>
+        """, "html.parser")
+
+        with self.assertRaises(ValueError):
+            modulo.extraer_distancia(soup)
+
+    def test_extraer_fecha(self):
+        """Conserva el funcionamiento del parser de fechas."""
+
+        from bs4 import BeautifulSoup
+
+        soup = BeautifulSoup("""
+            <h3>Lugar y Horarios</h3>
+            <p>15 de Marzo de 2025 a las 17:00</p>
+        """, "html.parser")
+
+        fecha = modulo.extraer_fecha(soup, 1)
+
+        self.assertEqual(
+            fecha.strftime("%d/%m/%Y"),
+            "15/03/2025"
+        )
+
+    def test_metadatos_desde_cache(self):
+        """Extrae fecha y distancia sin peticiones HTTP."""
+
+        from src.descarga.edicion_anterior import (
+            extraer_metadatos_edicion
+        )
+
+        carpeta = self.raw / "edicion_2025"
+        carpeta.mkdir()
+
+        (carpeta / "carreira_01_info.html").write_text("""
+            <h3>Lugar y Horarios</h3>
+            <p>15 de Marzo de 2025 a las 17:00</p>
+            <div>ABSOLUTA (2007 e anteriores) | 6625 m</div>
+        """, encoding="utf-8")
+
+        carreiras = [{
+            "orde": 1,
+            "nome": "Carreira de proba",
+            "url": "https://example.com/resultado/evento-1"
+        }]
+
+        df = extraer_metadatos_edicion(
+            carreiras,
+            carpeta,
+            2025
+        )
+
+        self.assertEqual(len(df), 1)
+        self.assertEqual(df.iloc[0]["distancia_m"], 6625)
+        self.assertEqual(df.iloc[0]["fecha"], "15/03/2025")
+
 
 if __name__ == "__main__":
     unittest.main()

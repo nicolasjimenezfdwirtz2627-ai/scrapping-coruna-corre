@@ -387,8 +387,11 @@ def descargar_clasificacion(url, carpeta_raw, prefijo, destino_csv):
     return df
 
 
-def obtener_fecha(carreira):
-    """Obtiene la fecha desde la página informativa del evento."""
+def obtener_info_carreira(carreira, carpeta_raw=None):
+    """Obtiene el HTML informativo de una carrera."""
+
+    if carpeta_raw is None:
+        carpeta_raw = RAW
 
     # Extraer el identificador del evento
     coincidencia = re.search(
@@ -408,10 +411,13 @@ def obtener_fecha(carreira):
     )
 
     # Descargar o reutilizar el HTML
-    soup = obtener_soup(
+    return obtener_soup(
         url_info,
-        RAW / f"carreira_{carreira['orde']:02d}_info.html"
+        carpeta_raw / f"carreira_{carreira['orde']:02d}_info.html"
     )
+
+def extraer_fecha(soup, orde):
+    """Extrae la fecha del HTML informativo."""
 
     texto = soup.get_text(" ", strip=True)
 
@@ -427,7 +433,7 @@ def obtener_fecha(carreira):
     if not coincidencia:
         raise ValueError(
             f"No se encontró la fecha de la carrera "
-            f"{carreira['orde']}."
+            f"{orde}."
         )
 
     dia, mes, anio = coincidencia.groups()
@@ -455,6 +461,40 @@ def obtener_fecha(carreira):
 
     return fecha
 
+
+
+def obtener_fecha(carreira, carpeta_raw=None):
+    """Obtiene la fecha de una carrera."""
+
+    soup = obtener_info_carreira(carreira, carpeta_raw)
+
+    return extraer_fecha(soup, carreira["orde"])
+
+
+def extraer_distancia(soup):
+    """Extrae la distancia oficial de la categoría absoluta."""
+
+    texto = soup.get_text(" ", strip=True)
+
+    coincidencias = re.findall(
+        r"\bABSOLUTA\s*\([^)]*\)\s*\|\s*(\d+)\s*m\b",
+        texto,
+        re.IGNORECASE
+    )
+
+    distancias = {int(valor) for valor in coincidencias}
+
+    if len(distancias) != 1:
+        raise ValueError(
+            "No se encontró una distancia absoluta inequívoca."
+        )
+
+    distancia = distancias.pop()
+
+    if distancia <= 0:
+        raise ValueError("Distancia incorrecta.")
+
+    return distancia
 
 def descargar_metadatos(carreiras):
     """Extrae y guarda la información de las carreras."""
