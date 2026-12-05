@@ -8,13 +8,30 @@ from .scraper import obtener_soup
 from datetime import date
 
 
-def descubrir_carreiras():
+def descubrir_carreiras(
+    url_edicion=None,
+    carpeta_raw=None,
+    anio=2026,
+    num_carreiras=None
+):
     """Descubre las carreras de la edición siguiendo sus enlaces."""
+
+    if url_edicion is None:
+        url_edicion = URL_EDICION
+
+    if carpeta_raw is None:
+        carpeta_raw = RAW
+
+    if num_carreiras is None:
+        num_carreiras = NUM_CARREIRAS
+
+    if num_carreiras < 1:
+        raise ValueError("Número de carreras incorrecto.")
 
     # Obtener la página principal de la edición
     soup = obtener_soup(
-        URL_EDICION,
-        RAW / "edicion_2026.html"
+        url_edicion,
+        carpeta_raw / f"edicion_{anio}.html"
     )
 
     # Buscar el enlace a los resultados por evento
@@ -24,7 +41,7 @@ def descubrir_carreiras():
         texto = enlace.get_text(" ", strip=True).upper()
 
         if texto == "POR EVENTO":
-            url_eventos = urljoin(URL_EDICION, enlace["href"])
+            url_eventos = urljoin(url_edicion, enlace["href"])
             break
 
     if url_eventos is None:
@@ -35,7 +52,7 @@ def descubrir_carreiras():
     # Obtener la página que contiene las carreras
     soup_eventos = obtener_soup(
         url_eventos,
-        RAW / "eventos_2026.html"
+        carpeta_raw / f"eventos_{anio}.html"
     )
 
     carreiras = []
@@ -69,7 +86,7 @@ def descubrir_carreiras():
     print(f"\nCarreras encontradas: {len(carreiras)}")
 
     # Comprobar que hay suficientes carreras
-    if len(carreiras) < NUM_CARREIRAS:
+    if len(carreiras) < num_carreiras:
         raise ValueError("No se encontraron suficientes carreras.")
 
     # Mostrar las carreras descubiertas
@@ -77,7 +94,7 @@ def descubrir_carreiras():
 
         estado = (
             "INCLUIDA"
-            if carreira["orde"] <= NUM_CARREIRAS
+            if carreira["orde"] <= num_carreiras
             else "EXCLUIDA"
         )
 
@@ -87,16 +104,19 @@ def descubrir_carreiras():
             f"{carreira['nome']}"
         )
 
-    # Seleccionar únicamente las seis primeras
-    seleccionadas = carreiras[:NUM_CARREIRAS]
+    # Seleccionar el número de carreras solicitado
+    seleccionadas = carreiras[:num_carreiras]
 
     print(f"\nCarreras seleccionadas: {len(seleccionadas)}")
 
     return seleccionadas
 
 
-def descubrir_absolutas(carreiras):
+def descubrir_absolutas(carreiras, carpeta_raw=None):
     """Localiza la categoría Absoluta de cada carrera."""
+
+    if carpeta_raw is None:
+        carpeta_raw = RAW
 
     resultados = []
 
@@ -112,7 +132,7 @@ def descubrir_absolutas(carreiras):
         # Obtener la página de categorías de la carrera
         soup = obtener_soup(
             url,
-            RAW / f"carreira_{orde:02d}.html"
+            carpeta_raw / f"carreira_{orde:02d}.html"
         )
 
         candidatas = {}
@@ -367,8 +387,11 @@ def descargar_clasificacion(url, carpeta_raw, prefijo, destino_csv):
     return df
 
 
-def obtener_fecha(carreira):
-    """Obtiene la fecha desde la página informativa del evento."""
+def obtener_info_carreira(carreira, carpeta_raw=None):
+    """Obtiene el HTML informativo de una carrera."""
+
+    if carpeta_raw is None:
+        carpeta_raw = RAW
 
     # Extraer el identificador del evento
     coincidencia = re.search(
@@ -388,10 +411,13 @@ def obtener_fecha(carreira):
     )
 
     # Descargar o reutilizar el HTML
-    soup = obtener_soup(
+    return obtener_soup(
         url_info,
-        RAW / f"carreira_{carreira['orde']:02d}_info.html"
+        carpeta_raw / f"carreira_{carreira['orde']:02d}_info.html"
     )
+
+def extraer_fecha(soup, orde):
+    """Extrae la fecha del HTML informativo."""
 
     texto = soup.get_text(" ", strip=True)
 
@@ -407,7 +433,7 @@ def obtener_fecha(carreira):
     if not coincidencia:
         raise ValueError(
             f"No se encontró la fecha de la carrera "
-            f"{carreira['orde']}."
+            f"{orde}."
         )
 
     dia, mes, anio = coincidencia.groups()
@@ -435,6 +461,40 @@ def obtener_fecha(carreira):
 
     return fecha
 
+
+
+def obtener_fecha(carreira, carpeta_raw=None):
+    """Obtiene la fecha de una carrera."""
+
+    soup = obtener_info_carreira(carreira, carpeta_raw)
+
+    return extraer_fecha(soup, carreira["orde"])
+
+
+def extraer_distancia(soup):
+    """Extrae la distancia oficial de la categoría absoluta."""
+
+    texto = soup.get_text(" ", strip=True)
+
+    coincidencias = re.findall(
+        r"\bABSOLUTA\s*\([^)]*\)\s*\|\s*(\d+)\s*m\b",
+        texto,
+        re.IGNORECASE
+    )
+
+    distancias = {int(valor) for valor in coincidencias}
+
+    if len(distancias) != 1:
+        raise ValueError(
+            "No se encontró una distancia absoluta inequívoca."
+        )
+
+    distancia = distancias.pop()
+
+    if distancia <= 0:
+        raise ValueError("Distancia incorrecta.")
+
+    return distancia
 
 def descargar_metadatos(carreiras):
     """Extrae y guarda la información de las carreras."""
