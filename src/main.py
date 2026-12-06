@@ -7,6 +7,12 @@ from src.descarga.carreiras import (
     descargar_resultados,
     descargar_metadatos,
 )
+from src.descarga.clasificacion import (
+    descubrir_carreiras_o4,
+    descargar_metadatos_o4,
+    descargar_novo_mesoiro,
+    descargar_clasificacion_oficial,
+)
 from src.descarga.inscritos import descargar_inscritos
 from src.limpeza.config import EXTERNAL_DIR, INTERIM_DIR
 from src.limpeza.limpador import executar_pipeline_limpeza
@@ -39,6 +45,11 @@ def descargar_datos() -> None:
     df_carreiras = descargar_metadatos(carreiras)
     df_inscritos = descargar_inscritos()
 
+    carreiras_o4 = descubrir_carreiras_o4()
+    descargar_metadatos_o4(carreiras_o4)
+    descargar_novo_mesoiro(carreiras_o4)
+    descargar_clasificacion_oficial()
+
     print("\n" + "=" * 60)
     print("RESUMEN FINAL DEL PIPELINE")
     print("=" * 60)
@@ -53,7 +64,7 @@ def descargar_datos() -> None:
     print(f"\nCarreras procesadas: {len(df_carreiras)}")
     print(f"Participaciones totales: {total_participacions}")
     print(f"Inscritos en el circuito: {len(df_inscritos)}")
-    print(f"Archivos CSV generados: {len(resumen) + 2}")
+    print(f"Archivos CSV generados: {len(resumen) + 5}")
     print(f"Directorio de salida: {INTERIM}")
     print("\nDescarga completada correctamente.")
 
