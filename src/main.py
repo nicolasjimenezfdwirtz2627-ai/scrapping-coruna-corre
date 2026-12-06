@@ -7,6 +7,12 @@ from src.descarga.carreiras import (
     descargar_resultados,
     descargar_metadatos,
 )
+from src.descarga.clasificacion import (
+    descubrir_carreiras_o4,
+    descargar_metadatos_o4,
+    descargar_novo_mesoiro,
+    descargar_clasificacion_oficial,
+)
 from src.descarga.inscritos import descargar_inscritos
 from src.descarga.edicion_anterior import (
     descubrir_edicion_anterior,
@@ -53,6 +59,11 @@ def descargar_datos() -> None:
     descargar_metadatos_2025(carreiras_2025)
     descargar_distancias_2026()
     descargar_resultados_2025(carreiras_2025)
+
+    carreiras_o4 = descubrir_carreiras_o4()
+    descargar_metadatos_o4(carreiras_o4)
+    descargar_novo_mesoiro(carreiras_o4)
+    descargar_clasificacion_oficial()
 
     print("\n" + "=" * 60)
     print("RESUMEN FINAL DEL PIPELINE")

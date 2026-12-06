@@ -11,6 +11,122 @@ from dotenv import load_dotenv
 def pseudonimizar(clave: str, key: bytes) -> str:
     return hmac.new(key, clave.encode(), hashlib.sha256).hexdigest()[:12]
 
+def integrar_clasificacion_circuito(
+    df_6_carreiras: pd.DataFrame,
+    inscritos: pd.DataFrame,
+    key: bytes,
+) -> tuple[pd.DataFrame, pd.DataFrame] | None:
+    """
+    O4. Integra a clasificación oficial do circuíto e calcula a clasificación
+    propia a partir das 7 carreiras de 2026 (incluíndo Novo Mesoiro) e o regulamento.
+    """
+    dir_clasif = Path("datos/external/clasificacion")
+    ruta_oficial = dir_clasif / "clasificacion_clean.csv"
+    ruta_nm = dir_clasif / "carreira_07_clean.csv"
+    ruta_meta_o4 = dir_clasif / "carreiras_clean.csv"
+
+    if not (ruta_oficial.exists() and ruta_nm.exists() and ruta_meta_o4.exists()):
+        return None
+
+    df_of = pd.read_csv(ruta_oficial)
+    df_of["nome_completo"] = df_of["nome"].fillna("") + " " + df_of["apelidos"].fillna("")
+    df_of["persoa"] = ("NOME_" + df_of["nome_completo"]).apply(lambda c: pseudonimizar(c, key))
+
+    for col in ["p_absoluto", "num_probas", "p_sexo", "p_categoria"]:
+        if col in df_of.columns:
+            df_of[col] = pd.to_numeric(df_of[col], errors="coerce").round().astype("Int64")
+    df_of["puntos"] = pd.to_numeric(df_of["puntos"], errors="coerce").astype("Int64")
+
+    cols_oficial = [
+        "persoa",
+        "p_absoluto",
+        "sexo",
+        "p_sexo",
+        "categoria",
+        "p_categoria",
+        "puntos",
+        "num_probas",
+    ]
+    clasificacion_oficial = df_of[cols_oficial].copy()
+    clasificacion_oficial.to_csv("datos/clean/clasificacion_oficial.csv", index=False)
+
+    df_nm = pd.read_csv(ruta_nm)
+    df_nm["carreira"] = "7 NOVO MESOIRO"
+    df_nm["orde"] = 7
+
+    df_base_o4 = df_6_carreiras.copy()
+    df_base_o4["orde"] = pd.to_numeric(df_base_o4["carreira"].str.split().str[0], errors="coerce").astype("Int64")
+
+    df_7 = pd.concat([df_base_o4, df_nm], ignore_index=True)
+    for col in ["p_absoluto", "p_sexo", "p_categoria", "tempo"]:
+        if col in df_7.columns:
+            df_7[col] = pd.to_numeric(df_7[col], errors="coerce").round().astype("Int64")
+
+    # Engadir distancia de cada proba
+    meta_o4 = pd.read_csv(ruta_meta_o4)
+    meta_o4["orde"] = pd.to_numeric(meta_o4["orde"], errors="coerce").astype("Int64")
+    meta_o4["distancia_m"] = pd.to_numeric(meta_o4["distancia_m"], errors="coerce").astype("Int64")
+    df_7 = pd.merge(df_7, meta_o4[["orde", "distancia_m"]], on="orde", how="left", validate="m:1")
+
+    inscritos_unicos = inscritos[["dorsal"]].dropna().drop_duplicates(subset=["dorsal"])
+    df_circ = pd.merge(df_7, inscritos_unicos, on="dorsal", how="inner", validate="m:1")
+    df_circ = df_circ[df_circ["tempo"].notna()].copy()
+
+    df_circ = df_circ.sort_values(["orde", "tempo", "p_absoluto"], ascending=[True, True, True])
+    df_circ["puntos_proba"] = df_circ.groupby("orde").cumcount() + 1
+
+    df_circ["nome_completo"] = df_circ["nome"].fillna("") + " " + df_circ["apelidos"].fillna("")
+    df_circ["persoa"] = ("NOME_" + df_circ["nome_completo"]).apply(lambda c: pseudonimizar(c, key))
+
+    MIN_PROBAS_CIRCUITO = 5
+
+    def resumir_corredor(grupo: pd.DataFrame) -> pd.Series:
+        g_ord = grupo.sort_values("puntos_proba", ascending=True)
+        n_probas = len(g_ord)
+        puntos_totais = float(g_ord["puntos_proba"].head(MIN_PROBAS_CIRCUITO).sum())
+        dist_total = int(g_ord["distancia_m"].fillna(0).sum())
+        ultima = g_ord.iloc[-1]
+        return pd.Series({
+            "sexo": ultima["sexo"],
+            "categoria": ultima["categoria"],
+            "puntos": puntos_totais,
+            "num_probas": n_probas,
+            "distancia_total_m": dist_total,
+        })
+
+    calc = (
+        df_circ.groupby("persoa", as_index=False)
+        .apply(resumir_corredor, include_groups=False)
+    )
+    calc = calc[calc["num_probas"] >= MIN_PROBAS_CIRCUITO].copy()
+
+    calc = calc.sort_values(["puntos", "num_probas"], ascending=[True, False]).reset_index(drop=True)
+    calc["p_absoluto"] = pd.Series(np.arange(len(calc)) + 1, index=calc.index, dtype="Int64")
+    calc["p_sexo"] = pd.Series(calc.groupby("sexo", dropna=False).cumcount() + 1, index=calc.index, dtype="Int64")
+    calc["p_categoria"] = pd.Series(calc.groupby("categoria", dropna=False).cumcount() + 1, index=calc.index, dtype="Int64")
+    calc["num_probas"] = pd.to_numeric(calc["num_probas"], errors="coerce").astype("Int64")
+    calc["distancia_total_m"] = pd.to_numeric(calc["distancia_total_m"], errors="coerce").astype("Int64")
+
+    cols_calculada = [
+        "persoa",
+        "p_absoluto",
+        "sexo",
+        "p_sexo",
+        "categoria",
+        "p_categoria",
+        "puntos",
+        "num_probas",
+        "distancia_total_m",
+    ]
+    clasificacion_calculada = calc[cols_calculada].copy()
+    clasificacion_calculada.to_csv("datos/clean/clasificacion_calculada.csv", index=False)
+
+    print(
+        f"Clasificación O4 integrada: oficial={len(clasificacion_oficial)} clasificados, "
+        f"calculada={len(clasificacion_calculada)} clasificados"
+    )
+    return clasificacion_oficial, clasificacion_calculada
+
 
 def integrar_edicion_anterior(
     df_2026_limpio: pd.DataFrame,
@@ -276,6 +392,7 @@ def executar_integracion():
     participacions.to_csv("datos/clean/participacions.csv", index=False)
     carreiras.to_csv("datos/clean/carreiras.csv", index=False)
 
+    integrar_clasificacion_circuito(df_junto, inscritos, key)
     integrar_edicion_anterior(df_junto, carreiras, key)
     integrar_san_silvestre(df_cruzado, inscritos, key)
 
