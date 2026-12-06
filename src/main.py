@@ -14,6 +14,8 @@ from src.descarga.edicion_anterior import (
     descargar_distancias_2026,
     descargar_resultados_2025,
 )
+from src.descarga.san_silvestre import descargar_san_silvestre
+from src.descarga.meteoroloxia import descargar_meteoroloxia
 from src.limpeza.config import EXTERNAL_DIR, INTERIM_DIR
 from src.limpeza.limpador import executar_pipeline_limpeza
 from src.integracion.integrar import executar_integracion
@@ -44,6 +46,8 @@ def descargar_datos() -> None:
 
     df_carreiras = descargar_metadatos(carreiras)
     df_inscritos = descargar_inscritos()
+    descargar_san_silvestre()
+    descargar_meteoroloxia()
 
     carreiras_2025 = descubrir_edicion_anterior()
     descargar_metadatos_2025(carreiras_2025)

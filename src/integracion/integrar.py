@@ -116,6 +116,78 @@ def integrar_edicion_anterior(
         f"persoas que repiten entre edicións={repetidores}"
     )
     return participacions_historico, carreiras_historico
+def integrar_san_silvestre(df_cc_2026: pd.DataFrame, inscritos: pd.DataFrame, key: bytes) -> pd.DataFrame | None:
+
+    ss = pd.read_csv("datos/external/san_silvestre_clean.csv")
+    ss["p_absoluto"] = pd.to_numeric(ss["p_absoluto"], errors="coerce").round().astype("Int64")
+    ss["tempo"] = pd.to_numeric(ss["tempo"], errors="coerce").round().astype("Int64")
+    ss["nome_completo"] = ss["nome"].fillna("") + " " + ss["apelidos"].fillna("")
+
+    ss["persoa"] = ("NOME_" + ss["nome_completo"]).apply(lambda c: pseudonimizar(c, key))
+
+    cc = df_cc_2026.copy()
+    cc["nome_completo"] = cc["nome"].fillna("") + " " + cc["apelidos"].fillna("")
+    cc_validos = cc[cc["nome_completo"].str.strip() != ""]
+
+    resumo_cc = (
+        cc_validos.groupby("nome_completo", as_index=False)
+        .agg(
+            num_carreiras_coruna_corre=("carreira", "nunique"),
+            persoas_distintas_cc=("clave_persoa", "nunique"),
+        )
+    )
+
+    ins = inscritos.copy()
+    ins["nome_completo"] = ins["nome"].fillna("") + " " + ins["apelidos"].fillna("")
+    ins_validos = ins[ins["nome_completo"].str.strip() != ""]
+    resumo_ins = (
+        ins_validos.groupby("nome_completo", as_index=False)
+        .agg(dorsais_inscritos=("dorsal", "nunique"))
+    )
+
+    ss_merged = pd.merge(ss, resumo_cc, on="nome_completo", how="left", validate="m:1")
+    ss_merged = pd.merge(ss_merged, resumo_ins, on="nome_completo", how="left", validate="m:1")
+
+    ss_merged["num_carreiras_coruna_corre"] = (
+        ss_merged["num_carreiras_coruna_corre"].fillna(0).astype("Int64")
+    )
+    ss_merged["participou_coruna_corre"] = ss_merged["num_carreiras_coruna_corre"] > 0
+    ss_merged["inscrito_circuito"] = ss_merged["dorsais_inscritos"].fillna(0) > 0
+
+    cond_ambiguo = (ss_merged["persoas_distintas_cc"].fillna(0) > 1) | (
+        ss_merged["dorsais_inscritos"].fillna(0) > 1
+    )
+    cond_ligado = ss_merged["participou_coruna_corre"] | ss_merged["inscrito_circuito"]
+    ss_merged["estado_ligazon"] = np.select(
+        [cond_ambiguo, cond_ligado],
+        ["ambiguo_homonimo", "ligado_unico"],
+        default="sen_coincidencia",
+    )
+
+    cols_contrato_o2 = [
+        "persoa",
+        "sexo",
+        "categoria",
+        "p_absoluto",
+        "tempo",
+        "participou_coruna_corre",
+        "inscrito_circuito",
+        "num_carreiras_coruna_corre",
+        "estado_ligazon",
+    ]
+    ss_final = ss_merged[cols_contrato_o2].copy()
+    ss_final.to_csv("datos/clean/san_silvestre_integrada.csv", index=False)
+
+    total_ss = len(ss_final)
+    n_participou = int(ss_final["participou_coruna_corre"].sum())
+    n_inscritos = int(ss_final["inscrito_circuito"].sum())
+    n_ambiguos = int((ss_final["estado_ligazon"] == "ambiguo_homonimo").sum())
+    print(
+        f"San Silvestre integrada ({total_ss} filas): "
+        f"participaron en CC 2026={n_participou}, inscritos circuíto={n_inscritos}, "
+        f"casos ambiguos={n_ambiguos}"
+    )
+    return ss_final
 
 
 def executar_integracion():
@@ -131,6 +203,8 @@ def executar_integracion():
     ventorrillo = pd.read_csv("datos/external/carreira_06_clean.csv")
     carreiras = pd.read_csv("datos/external/carreiras_clean.csv")
     inscritos = pd.read_csv("datos/external/inscritos_clean.csv")
+
+    meteo = pd.read_csv("datos/external/meteoroloxia_clean.csv")
 
     df_junto = pd.concat(
         [
@@ -194,11 +268,16 @@ def executar_integracion():
 
     assert len(participacions) == filas_totales, "Erro: perdéronse ou duplicáronse filas ao unir."
 
+    cols_meteo = [c for c in ["orde", "temperatura_c", "precipitacion_mm", "chuvia"] if c in meteo.columns]
+
+    carreiras = pd.merge(carreiras,meteo[cols_meteo],on="orde",how="left",validate="1:1",)
+
     os.makedirs("datos/clean", exist_ok=True)
     participacions.to_csv("datos/clean/participacions.csv", index=False)
     carreiras.to_csv("datos/clean/carreiras.csv", index=False)
 
     integrar_edicion_anterior(df_junto, carreiras, key)
+    integrar_san_silvestre(df_cruzado, inscritos, key)
 
     os.makedirs("output", exist_ok=True)
 
