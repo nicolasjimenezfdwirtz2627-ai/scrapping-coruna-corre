@@ -100,6 +100,8 @@ def executar_integracion():
     carreiras = pd.read_csv("datos/external/carreiras_clean.csv")
     inscritos = pd.read_csv("datos/external/inscritos_clean.csv")
 
+    meteo = pd.read_csv("datos/external/meteoroloxia_clean.csv")
+
     df_junto = pd.concat(
         [
             torre_hercules.assign(carreira="1 TORRE HERCULES"),
@@ -161,6 +163,10 @@ def executar_integracion():
     participacions = df_cruzado.drop(columns=[col for col in columnas_borrar if col in df_cruzado.columns])
 
     assert len(participacions) == filas_totales, "Erro: perdéronse ou duplicáronse filas ao unir."
+
+    cols_meteo = [c for c in ["orde", "temperatura_c", "precipitacion_mm", "chuvia"] if c in meteo.columns]
+
+    carreiras = pd.merge(carreiras,meteo[cols_meteo],on="orde",how="left",validate="1:1",)
 
     os.makedirs("datos/clean", exist_ok=True)
     participacions.to_csv("datos/clean/participacions.csv", index=False)

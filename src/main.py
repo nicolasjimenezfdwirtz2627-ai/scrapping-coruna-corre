@@ -9,6 +9,7 @@ from src.descarga.carreiras import (
 )
 from src.descarga.inscritos import descargar_inscritos
 from src.descarga.san_silvestre import descargar_san_silvestre
+from src.descarga.meteoroloxia import descargar_meteoroloxia
 from src.limpeza.config import EXTERNAL_DIR, INTERIM_DIR
 from src.limpeza.limpador import executar_pipeline_limpeza
 from src.integracion.integrar import executar_integracion
@@ -40,6 +41,7 @@ def descargar_datos() -> None:
     df_carreiras = descargar_metadatos(carreiras)
     df_inscritos = descargar_inscritos()
     descargar_san_silvestre()
+    descargar_meteoroloxia()
 
     print("\n" + "=" * 60)
     print("RESUMEN FINAL DEL PIPELINE")

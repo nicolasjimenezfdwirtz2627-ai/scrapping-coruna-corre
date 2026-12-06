@@ -241,6 +241,18 @@ La implementación, ejecución de las descargas, comprobación
 de los resultados reales y validación de la reproducibilidad
 se realizaron en el entorno local de desarrollo.
 
+En la parte opcional de clasificación oficial (O4), se
+utilizó inteligencia artificial como apoyo para revisar
+el reglamento, diseñar la reutilización del motor de
+descarga, diagnosticar las inconsistencias de las cabeceras
+HTML, elaborar pruebas automatizadas y revisar la
+documentación.
+
+La ejecución de las descargas, la inspección de las
+respuestas reales y las pruebas de reproducibilidad
+se realizaron en el entorno local de desarrollo.
+No se compartieron datos personales con el asistente de IA.
+
 ## Calidade e Limpeza de Datos (`src/limpeza`)
 
 Este módulo encárgase de perfilar, limpar, normalizar e auditar os datos en bruto almacenados en `datos/interim/` para xerar os conxuntos de datos finais en `datos/external/`, cumprindo estritamente co **Contrato de Datos** e coa protección de datos persoais (**RGPD**).
@@ -261,11 +273,21 @@ Este módulo encárgase de perfilar, limpar, normalizar e auditar os datos en br
 
 
 
+## Partes opcionáis
+  * *Desagregación de columnas mesturadas*: Separación mediante expresións regulares de `p_sexo` (ex. `M-3` $\rightarrow$ `sexo="M"`, `p_sexo=3`) e `p_categoria` (ex. `MS2M-1` $\rightarrow$ `categoria="MS2M"`, rescate de `sexo` se faltaba e `p_categoria=1`)[cite: 7, 9].
+  * *Categorías especiais*: Unificación de variantes baixo `"ESPECIAL"` e `"SEN CATEGORIA"` sen descartar participantes[cite: 9].
+  * *Tempos (`tempo`)*: Conversión de `HH:MM:SS` ou `MM:SS` a segundos (`float64`). Os rexistros faltantes, con formato inválido ou fóra de rango biolóxico convértense a `NaN` mantendo a fila do corredor para non alterar os conteos de participación[cite: 9].
+  * *Datas (`fecha`)*: Estandarización ao formato estrito `dd/mm/yyyy`[cite: 7, 9].
+* **`src/limpeza/limpador.py`**: Orquestra o pipeline completo de limpeza e eliminación de duplicados para carreiras individuais, inscritos e metadatos[cite: 7].
+* **`src/limpeza/perfilado.py`**: Xera o perfilado previo de calidade e realiza a auditoría final de esquema, tipos de datos (`dtypes`), nulos e normalización sobre `datos/external/` sen expoñer nomes nin apelidos[cite: 10].
+* **`src/main.py`**: Punto de entrada único para executar o pipeline completo por liña de comandos[cite: 8].
+
+
+
 ## Análise de datos
 
 O análise de datos podese atopar no cuaderno `analise` na carpeta `notebooks`. Para poder executar o cuaderno en caso de que non mostre as execucións, será necesario executar primeiro o script `main.py` para obter os datos.
 
-## Partes opcionales
 
 ### O1. Meteorología — Descarga de datos
 
@@ -568,6 +590,7 @@ Arquivo xerado: `datos/external/san_silvestre_clean.csv`.
 #### Validación
 
 O ficheiro `san_silvestre_clean.csv` (5.366 filas, 0 duplicados) superou a auditoría automática de esquema, tipos e normalización (`auditar_taboa_clean` en `notebooks/02_calidade_e_limpeza.ipynb`).
+
 ### O3. Edición anterior — Descarga de datos
 
 #### Fuente de datos
@@ -735,3 +758,233 @@ pseudonimización, contemplando posibles coincidencias ambiguas.
 El ritmo por kilómetro permite ajustar las diferencias de
 distancia, aunque no elimina otros factores como el desnivel,
 las características del recorrido o las condiciones ambientales.
+
+
+### O3. Edición anterior — Limpeza e calidade de datos
+
+#### Funcionamento
+
+O módulo `src/limpeza/` procesa os datos históricos de 2025 (`datos/interim/edicion_2025/`) e as distancias oficiais de 2026 (`datos/interim/distancias_2026_raw.csv`) xerando os 9 ficheiros limpos en `datos/external/` segundo o Contrato de Datos:
+
+- **Metadatos históricos (`limpar_carreiras_2025()`) e distancias 2026 (`limpar_distancias_2026()`)**: Tipado estrito de `orde` e `distancia_m` a `Int64`, normalización de `nome` a maiúsculas sen tildes e estandarización de `fecha` ao formato `dd/mm/yyyy`.
+- **Clasificacións históricas de 2025 (`carreira_01_clean.csv` a `carreira_07_clean.csv`)**: Reutilización de `limpar_carreira()` sobre os 5.857 rexistros das sete probas para separar sexo, categoría e postos, normalizar nomes e apelidos e mapear os 24 rexistros sen categoría (`"NO"` / `"—"`) como `"SEN CATEGORIA"` mantendo `NaN` en `sexo` e `p_sexo`.
+- **Control de tempos anómalos**: Detección e conversión a `NaN` de 6 rexistros con tempos superiores a 10 horas (`10:28:19` a `10:51:54`) na carreira 5 (Volta a Oza 2025) debidos a erros de lectura de chip, conservando as filas para non alterar a participación.
+
+#### Contrato de datos de saída
+
+Arquivos xerados en `datos/external/`:
+
+| Arquivo | Columnas e tipos (`dtype`) |
+| :--- | :--- |
+| `edicion_2025/carreira_01_clean.csv` a `carreira_07_clean.csv` | `p_absoluto` (`Int64`), `dorsal` (`string`), `nome` (`string`), `apelidos` (`string`), `sexo` (`string`), `p_sexo` (`Int64`), `categoria` (`string`), `p_categoria` (`Int64`), `tempo` (`float64`) |
+| `edicion_2025/carreiras_clean.csv` | `orde` (`Int64`), `nome` (`string`), `fecha` (`string`), `distancia_m` (`Int64`) |
+| `distancias_2026_clean.csv` | `orde` (`Int64`), `distancia_m` (`Int64`) |
+
+#### Validación
+
+Os 9 ficheiros xerados (5.857 participacións históricas de 2025, 7 metadatos de 2025 e 6 distancias de 2026) superaron a auditoría automática de esquema, tipos e normalización (`auditar_taboa_clean` en `notebooks/02_calidade_e_limpeza.ipynb`).
+
+### O4. Clasificación oficial — Descarga de datos
+
+#### Fuentes de datos
+
+Se utiliza la clasificación oficial del circuito Coruña Corre 2026:
+
+- https://corunacorre.com/es/web/resultado/edicion-63/clasificaciones
+- https://corunacorre.com/es/web/resultado/edicion-63/clasificacion/157
+
+También se recuperan los resultados de la categoría absoluta
+de Novo Mesoiro, séptima carrera del circuito.
+
+Reglamento oficial:
+
+https://ccnorte.com/uploads/eventos/liga-reglamento-69a1a19e9c6f3.pdf
+
+#### Refactorización y reutilización de código
+
+Se amplía el motor genérico `descargar_clasificacion()`
+mediante un parámetro opcional `extractor`, que permite
+utilizar diferentes funciones de extracción según la
+estructura de la tabla.
+
+El comportamiento original se conserva cuando no se
+proporciona dicho parámetro.
+
+Se reutilizan las funciones de descubrimiento de carreras,
+categorías, fechas y distancias desarrolladas en O3.
+
+No se modifica el alcance de seis carreras de la parte
+obligatoria.
+
+#### Funcionamiento
+
+1. Descubrimiento de las siete carreras de 2026.
+2. Extracción de las fechas y distancias oficiales.
+3. Localización de la categoría absoluta de Novo Mesoiro.
+4. Descarga paginada de sus resultados.
+5. Descubrimiento de la clasificación individual oficial.
+6. Extracción paginada de la clasificación completa.
+7. Generación y validación de los CSV.
+
+Se mantienen el User-Agent identificativo, la pausa de
+1,5 segundos, el timeout de 20 segundos y la caché local.
+
+#### Incidencia detectada durante la descarga
+
+La web presenta dos variantes para la cabecera que
+representa el número de pruebas:
+
+- `desempate1`
+- `Nº Pruebas`
+
+Esta inconsistencia provocó inicialmente un error en la
+tercera página de la clasificación.
+
+Se resolvió mediante un diccionario de equivalencias
+que permite interpretar ambas variantes sin alterar
+los valores originales.
+
+Se incorporaron pruebas automatizadas específicas para
+evitar regresiones relacionadas con este comportamiento.
+
+#### Ejecución
+
+Desde la raíz del proyecto, con el entorno virtual activado:
+
+```bash
+python -m src.descarga.clasificacion
+```
+
+#### Contrato de datos
+
+Los HTML de resultados y clasificación oficial se almacenan en:
+
+`datos/raw/clasificacion/`
+
+Las fichas informativas de las carreras reutilizan la
+caché existente en `datos/raw/`.
+
+Los CSV se generan en:
+
+`datos/interim/clasificacion/`
+
+| Archivo | Columnas |
+|---|---|
+| clasificacion_raw.csv | puesto, nome, apelidos, puntos, num_probas, p_sexo, p_categoria |
+| carreira_07_raw.csv | puesto, dorsal, nome, apelidos, p_sexo, p_categoria, tempo |
+| carreiras_raw.csv | orde, nome, fecha, distancia_m |
+
+Todos los CSV utilizan codificación UTF-8 y separador coma.
+
+Se conservan los valores originales de la web, incluidos
+los números representados mediante coma decimal.
+
+#### Resultados obtenidos
+
+| Fuente | Páginas de resultados | Registros |
+|---|---:|---:|
+| Novo Mesoiro 2026 | 23 | 556 |
+| Clasificación oficial | 21 | 515 |
+| Metadatos de las carreras | - | 7 |
+
+Se han procesado 44 páginas de resultados y clasificación.
+
+La clasificación oficial presenta cero filas
+completamente duplicadas.
+
+Con la incorporación de Novo Mesoiro, las siete carreras
+absolutas de 2026 suman 5946 participaciones.
+
+#### Metadatos de la edición completa
+
+| Carrera | Fecha | Distancia (m) |
+|---|---|---:|
+| Torre de Hércules | 14/03/2026 | 6625 |
+| Matogrande - Xuxán | 12/04/2026 | 6540 |
+| San Pedro de Visma | 10/05/2026 | 6395 |
+| Os Rosales | 31/05/2026 | 5935 |
+| Volta a Oza | 13/09/2026 | 6250 |
+| Ventorrillo | 25/10/2026 | 5850 |
+| Novo Mesoiro | 22/11/2026 | 5215 |
+
+#### Pruebas y validación
+
+Se incorporan siete nuevas pruebas automatizadas en
+`tests/test_clasificacion.py`.
+
+Estas pruebas comprueban:
+
+- Reconocimiento de la cabecera Nº Pruebas.
+- Reconocimiento de la cabecera desempate1.
+- Equivalencia entre ambas variantes.
+- Detección de cabeceras incorrectas.
+- Detección de filas incompletas.
+- Conservación del contrato de datos.
+- Descarga paginada completa desde caché.
+
+Se han superado las 37 pruebas automatizadas de descarga:
+
+- Descarga original: 8 pruebas.
+- Meteorología: 8 pruebas.
+- San Silvestre: 6 pruebas.
+- Edición anterior: 8 pruebas.
+- Clasificación oficial: 7 pruebas.
+
+Adicionalmente, se regeneraron los tres CSV reales en
+un directorio temporal, obteniendo archivos idénticos
+byte a byte a los originales.
+
+Se bloquearon todas las peticiones HTTP durante la prueba
+y se comprobó que los archivos originales permanecían
+intactos.
+
+#### Protección de datos
+
+Los HTML y CSV con datos personales permanecen en el
+entorno local y están excluidos mediante `.gitignore`.
+
+Las pruebas automatizadas utilizan datos ficticios.
+
+#### Limitaciones
+
+La clasificación oficial contiene categorías que pueden
+no corresponder al alcance de las carreras absolutas
+descargadas.
+
+La comparación posterior deberá considerar únicamente
+categorías equivalentes y aplicar los criterios de
+puntuación y desempate del reglamento oficial.
+
+La equivalencia de `desempate1` con el número de pruebas
+se apoya en las cabeceras observadas y deberá contrastarse
+durante la integración.
+
+La fase de descarga conserva los resultados publicados.
+El cálculo de puntuaciones, la identificación de personas
+y la comparación con la clasificación oficial corresponden
+a las fases posteriores de integración y análisis.
+
+
+### O4. Clasificación oficial — Limpeza e calidade de datos
+
+#### Funcionamento
+
+O módulo `src/limpeza/` procesa os datos en bruto da clasificación individual oficial e da sétima proba do circuíto (`datos/interim/clasificacion/`) xerando os ficheiros limpos en `datos/external/clasificacion/` segundo o Contrato de Datos, sen modificar o conxunto de seis carreiras da parte obrigatoria:
+
+- **Clasificación oficial (`limpar_clasificacion()`)**: Normalización de `nome` e `apelidos` a maiúsculas sen tildes, conversión de coma decimal a punto para tipar `puntos` como `float64` e `num_probas` como `Int64`, desagregación de `p_sexo` (`M-1`) e `p_categoria` (`SUB14M-1`) e eliminación de duplicados estritos sobre os 515 rexistros.
+- **Novo Mesoiro 2026 (`carreira_07_clean.csv`)**: Reutilización de `limpar_carreira()` sobre as 556 participacións da sétima proba, validando os tempos dentro dos limiares establecidos e normalizando o rexistro sen categoría (`"NO"` $\rightarrow$ `"SEN CATEGORIA"`).
+- **Metadatos das 7 probas de 2026 (`clasificacion/carreiras_clean.csv`)**: Reutilización de `limpar_carreiras_2025()` para tipar `orde` e `distancia_m` a `Int64`, normalizar `nome` e estandarizar `fecha` a `dd/mm/yyyy`.
+
+#### Contrato de datos de saída
+
+Arquivos xerados en `datos/external/clasificacion/`:
+
+| Arquivo | Columnas e tipos (`dtype`) |
+| :--- | :--- |
+| `clasificacion_clean.csv` | `p_absoluto` (`Int64`), `nome` (`string`), `apelidos` (`string`), `puntos` (`float64`), `num_probas` (`Int64`), `sexo` (`string`), `p_sexo` (`Int64`), `categoria` (`string`), `p_categoria` (`Int64`) |
+| `carreira_07_clean.csv` | `p_absoluto` (`Int64`), `dorsal` (`string`), `nome` (`string`), `apelidos` (`string`), `sexo` (`string`), `p_sexo` (`Int64`), `categoria` (`string`), `p_categoria` (`Int64`), `tempo` (`float64`) |
+| `carreiras_clean.csv` | `orde` (`Int64`), `nome` (`string`), `fecha` (`string`), `distancia_m` (`Int64`) |
+
+#### Validación
+
+Os 3 ficheiros xerados (515 persoas clasificadas, 556 participacións en Novo Mesoiro 2026 e 7 metadatos completos de 2026) superaron a auditoría automática de esquema, tipos e normalización (`auditar_taboa_clean` en `notebooks/02_calidade_e_limpeza.ipynb`), completando os **22 ficheiros limpos** do proxecto sen erros.

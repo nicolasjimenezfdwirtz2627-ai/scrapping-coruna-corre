@@ -5,10 +5,13 @@ import pandas as pd
 from src.limpeza.config import (
     COLS_CARREIRA_CLEAN,
     COLS_CARREIRAS_CLEAN,
+    COLS_CLASIFICACION_CLEAN,
     COLS_INSCRITOS_CLEAN,
     COLS_METEOROLOXIA_CLEAN,
     TEMPO_MAX_SEGUNDOS,
     TEMPO_MIN_SEGUNDOS,
+    COLS_CARREIRAS_2025_CLEAN,
+    COLS_DISTANCIAS_2026_CLEAN,
 )
 from src.limpeza.normalizadores import normalizar_texto, tempo_a_segundos
 
@@ -75,6 +78,12 @@ def auditar_taboa_clean(ruta_csv: Path) -> tuple[pd.DataFrame, list[str]]:
     if nome_arq == "inscritos_clean.csv":
         cols_esperadas = COLS_INSCRITOS_CLEAN
         tipos_esperados = {"nome": "string", "apelidos": "string", "dorsal": "string"}
+    elif nome_arq == "distancias_2026_clean.csv":
+        cols_esperadas = COLS_DISTANCIAS_2026_CLEAN
+        tipos_esperados = {"orde": "Int64", "distancia_m": "Int64"}
+    elif nome_arq == "carreiras_clean.csv" and ruta_csv.parent.name in {"edicion_2025", "clasificacion"}:
+        cols_esperadas = COLS_CARREIRAS_2025_CLEAN
+        tipos_esperados = {"orde": "Int64", "nome": "string", "fecha": "string", "distancia_m": "Int64"}
     elif nome_arq == "carreiras_clean.csv":
         cols_esperadas = COLS_CARREIRAS_CLEAN
         tipos_esperados = {"orde": "Int64", "nome": "string", "fecha": "string"}
@@ -90,6 +99,19 @@ def auditar_taboa_clean(ruta_csv: Path) -> tuple[pd.DataFrame, list[str]]:
             "validacion_temperatura": "string",
             "validacion_precipitacion": "string",
             "chuvia": "boolean",
+        }
+    elif nome_arq == "clasificacion_clean.csv":
+        cols_esperadas = COLS_CLASIFICACION_CLEAN
+        tipos_esperados = {
+            "p_absoluto": "Int64",
+            "nome": "string",
+            "apelidos": "string",
+            "puntos": "float64",
+            "num_probas": "Int64",
+            "sexo": "string",
+            "p_sexo": "Int64",
+            "categoria": "string",
+            "p_categoria": "Int64",
         }
     else:
         cols_esperadas = COLS_CARREIRA_CLEAN

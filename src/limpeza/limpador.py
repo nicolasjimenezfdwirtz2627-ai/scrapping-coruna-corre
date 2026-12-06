@@ -4,6 +4,9 @@ from pathlib import Path
 import pandas as pd
 from src.limpeza.config import (
     COLS_CARREIRA_CLEAN,
+    COLS_CARREIRAS_2025_CLEAN,
+    COLS_CLASIFICACION_CLEAN,
+    COLS_DISTANCIAS_2026_CLEAN,
     COLS_CARREIRAS_CLEAN,
     COLS_INSCRITOS_CLEAN,
     COLS_METEOROLOXIA_CLEAN,
@@ -129,8 +132,71 @@ def executar_pipeline_limpeza(interim_dir: Path, external_dir: Path) -> None:
         df_ss = pd.read_csv(ruta_ss, dtype={"dorsal": str})
         limpar_san_silvestre(df_ss).to_csv(external_dir / "san_silvestre_clean.csv", index=False)
 
-    # 5. Resultados de cada carreira (todos os CSVs agás inscritos, carreiras, meteoroloxia e san_silvestre)
-    excluidos = {"inscritos_raw.csv", "carreiras_raw.csv", "meteoroloxia_raw.csv", "san_silvestre_raw.csv"}
+    # 5. Edición anterior 2025 e distancias 2026 (O3)
+    ruta_dist_2026 = interim_dir / "distancias_2026_raw.csv"
+    if ruta_dist_2026.exists():
+        df_d26 = pd.read_csv(ruta_dist_2026)
+        limpar_distancias_2026(df_d26).to_csv(external_dir / "distancias_2026_clean.csv", index=False)
+
+    dir_2025_in = interim_dir / "edicion_2025"
+    if dir_2025_in.exists():
+        dir_2025_out = external_dir / "edicion_2025"
+        dir_2025_out.mkdir(parents=True, exist_ok=True)
+
+        ruta_carr_2025 = dir_2025_in / "carreiras_raw.csv"
+        if ruta_carr_2025.exists():
+            df_c25 = pd.read_csv(ruta_carr_2025)
+            limpar_carreiras_2025(df_c25).to_csv(dir_2025_out / "carreiras_clean.csv", index=False)
+
+        for ruta_raw in sorted(dir_2025_in.glob("carreira_*_raw.csv")):
+            nome_clean = ruta_raw.name.replace("_raw.csv", "_clean.csv")
+            df_raw = pd.read_csv(ruta_raw, dtype={"dorsal": str})
+            limpar_carreira(df_raw).to_csv(dir_2025_out / nome_clean, index=False)
+
+    # 6. Resultados de cada carreira de 2026
+    excluidos = {
+        "inscritos_raw.csv",
+        "carreiras_raw.csv",
+        "meteoroloxia_raw.csv",
+        "san_silvestre_raw.csv",
+        "distancias_2026_raw.csv",
+    }
+
+    # 7: Clasificación oficial e Novo Mesoiro 2026
+    interim_clasif = interim_dir / "clasificacion"
+    if interim_clasif.exists():
+        external_clasif = external_dir / "clasificacion"
+        external_clasif.mkdir(parents=True, exist_ok=True)
+
+        ruta_clasif_raw = interim_clasif / "clasificacion_raw.csv"
+        if ruta_clasif_raw.exists():
+            df_clasif = pd.read_csv(ruta_clasif_raw, dtype=str)
+            df_clasif_clean = limpar_clasificacion(df_clasif)
+            df_clasif_clean.to_csv(
+                external_clasif / "clasificacion_clean.csv",
+                index=False,
+                encoding="utf-8",
+            )
+
+        ruta_nm_raw = interim_clasif / "carreira_07_raw.csv"
+        if ruta_nm_raw.exists():
+            df_nm = pd.read_csv(ruta_nm_raw, dtype={"dorsal": "string"})
+            df_nm_clean = limpar_carreira(df_nm)
+            df_nm_clean.to_csv(
+                external_clasif / "carreira_07_clean.csv",
+                index=False,
+                encoding="utf-8",
+            )
+
+        ruta_meta_o4 = interim_clasif / "carreiras_raw.csv"
+        if ruta_meta_o4.exists():
+            df_meta_o4 = pd.read_csv(ruta_meta_o4)
+            df_meta_o4_clean = limpar_carreiras_2025(df_meta_o4)
+            df_meta_o4_clean.to_csv(
+                external_clasif / "carreiras_clean.csv",
+                index=False,
+                encoding="utf-8",
+            )
     
     for arquivo in sorted(interim_dir.glob("*.csv")):
         if arquivo.name in excluidos:
@@ -182,3 +248,62 @@ def limpar_meteoroloxia(df_raw: pd.DataFrame) -> pd.DataFrame:
 def limpar_san_silvestre(df_raw: pd.DataFrame) -> pd.DataFrame:
     """Limpa san_silvestre_raw.csv -> san_silvestre_clean.csv segundo o contrato."""
     return limpar_carreira(df_raw)
+
+
+""" Limpeza de datos de carreiras 2025 e distancias 2026 """
+
+def limpar_carreiras_2025(df_raw: pd.DataFrame) -> pd.DataFrame:
+    """Limpa edicion_2025/carreiras_raw.csv -> edicion_2025/carreiras_clean.csv."""
+    df = df_raw.copy()
+    df["orde"] = pd.to_numeric(df["orde"], errors="coerce").astype("Int64")
+    df["nome"] = df["nome"].apply(normalizar_texto).astype("string")
+    df["fecha"] = df["fecha"].apply(normalizar_fecha).astype("string")
+    df["distancia_m"] = pd.to_numeric(df["distancia_m"], errors="coerce").astype("Int64")
+    return df[COLS_CARREIRAS_2025_CLEAN].drop_duplicates().reset_index(drop=True)
+
+
+def limpar_distancias_2026(df_raw: pd.DataFrame) -> pd.DataFrame:
+    """Limpa distancias_2026_raw.csv -> distancias_2026_clean.csv."""
+    df = df_raw.copy()
+    df["orde"] = pd.to_numeric(df["orde"], errors="coerce").astype("Int64")
+    df["distancia_m"] = pd.to_numeric(df["distancia_m"], errors="coerce").astype("Int64")
+    return df[COLS_DISTANCIAS_2026_CLEAN].drop_duplicates().reset_index(drop=True)
+
+
+def limpar_clasificacion(df: pd.DataFrame) -> pd.DataFrame:
+    """
+    Limpa e normaliza a clasificación individual oficial do circuíto (O4).
+    """
+    df = df.copy()
+    df = df.drop_duplicates()
+
+    df["p_absoluto"] = pd.to_numeric(df["puesto"], errors="coerce").astype("Int64")
+    df["nome"] = df["nome"].apply(normalizar_texto).astype("string")
+    df["apelidos"] = df["apelidos"].apply(normalizar_texto).astype("string")
+
+    df["puntos"] = (
+        df["puntos"]
+        .astype(str)
+        .str.strip()
+        .str.replace(",", ".", regex=False)
+    )
+    df["puntos"] = pd.to_numeric(df["puntos"], errors="coerce").astype("float64")
+
+    num_probas_num = pd.to_numeric(
+        df["num_probas"].astype(str).str.strip().str.replace(",", ".", regex=False),
+        errors="coerce",
+    )
+    df["num_probas"] = num_probas_num.round().astype("Int64")
+
+    res_sexo = df["p_sexo"].apply(separar_posto_sexo)
+    df["sexo"] = res_sexo.apply(lambda t: t[0])
+    df["p_sexo"] = pd.to_numeric(res_sexo.apply(lambda t: t[1]), errors="coerce").astype("Int64")
+
+    res_cat = df["p_categoria"].apply(separar_posto_categoria)
+    df["categoria"] = res_cat.apply(lambda t: normalizar_categoria_especial(t[0])).astype("string")
+    sexo_cat = res_cat.apply(lambda t: t[1])
+    df["sexo"] = df["sexo"].fillna(sexo_cat).apply(lambda x: x.upper() if pd.notna(x) else None).astype("string")
+    df["p_categoria"] = pd.to_numeric(res_cat.apply(lambda t: t[2]), errors="coerce").astype("Int64")
+
+    df = df.drop_duplicates(subset=["p_absoluto", "nome", "apelidos"])
+    return df[COLS_CLASIFICACION_CLEAN].reset_index(drop=True)
