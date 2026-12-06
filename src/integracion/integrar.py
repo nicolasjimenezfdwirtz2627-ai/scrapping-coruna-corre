@@ -12,6 +12,112 @@ def pseudonimizar(clave: str, key: bytes) -> str:
     return hmac.new(key, clave.encode(), hashlib.sha256).hexdigest()[:12]
 
 
+def integrar_edicion_anterior(
+    df_2026_limpio: pd.DataFrame,
+    carreiras_2026: pd.DataFrame,
+    key: bytes,
+) -> tuple[pd.DataFrame, pd.DataFrame] | None:
+    """O3. Integra as edicións 2025 e 2026 en carreiras_historico.csv e participacions_historico.csv."""
+    dir_2025 = Path("datos/external/edicion_2025")
+    ruta_carr_2025 = dir_2025 / "carreiras_clean.csv"
+    ruta_dist_2026 = Path("datos/external/distancias_2026_clean.csv")
+
+    if not ruta_carr_2025.exists() or not ruta_dist_2026.exists():
+        return None
+
+    carr_25 = pd.read_csv(ruta_carr_2025)
+    carr_25["edicion"] = 2025
+
+    dist_26 = pd.read_csv(ruta_dist_2026)
+    carr_26 = pd.merge(carreiras_2026, dist_26, on="orde", how="left", validate="1:1")
+    carr_26["edicion"] = 2026
+
+    cols_carr_hist = ["edicion", "orde", "nome", "fecha", "distancia_m"]
+    carreiras_historico = pd.concat(
+        [carr_25[cols_carr_hist], carr_26[cols_carr_hist]],
+        ignore_index=True,
+    )
+    carreiras_historico["orde"] = pd.to_numeric(carreiras_historico["orde"], errors="coerce").astype("Int64")
+    carreiras_historico["distancia_m"] = pd.to_numeric(carreiras_historico["distancia_m"], errors="coerce").astype("Int64")
+    carreiras_historico.to_csv("datos/clean/carreiras_historico.csv", index=False)
+
+    nomes_2025 = {
+        1: "1 TORRE HERCULES",
+        2: "2 MATOGRANDE",
+        3: "3 SAN PEDRO DE VISMA",
+        4: "4 OS ROSALES",
+        5: "5 VOLTA A OZA",
+        6: "6 VENTORRILLO",
+        7: "7 NOVO MESOIRO",
+    }
+    dfs_2025 = []
+    for orde in range(1, 8):
+        ruta_c = dir_2025 / f"carreira_{orde:02d}_clean.csv"
+        if not ruta_c.exists():
+            return None
+        df_c = pd.read_csv(ruta_c)
+        df_c["orde"] = orde
+        df_c["carreira"] = nomes_2025[orde]
+        dfs_2025.append(df_c)
+
+    df_25 = pd.concat(dfs_2025, ignore_index=True)
+    df_25["edicion"] = 2025
+
+    df_26 = df_2026_limpio.copy()
+    df_26["edicion"] = 2026
+    df_26["orde"] = pd.to_numeric(df_26["carreira"].str.split().str[0], errors="coerce").astype("Int64")
+
+    df_hist = pd.concat([df_25, df_26], ignore_index=True)
+
+    for col in ["p_absoluto", "p_sexo", "p_categoria", "tempo"]:
+        if col in df_hist.columns:
+            df_hist[col] = pd.to_numeric(df_hist[col], errors="coerce").round().astype("Int64")
+
+    df_hist["nome_completo"] = df_hist["nome"].fillna("") + " " + df_hist["apelidos"].fillna("")
+    df_hist["persoa"] = ("NOME_" + df_hist["nome_completo"]).apply(lambda c: pseudonimizar(c, key))
+
+    df_hist = pd.merge(
+        df_hist,
+        carreiras_historico[["edicion", "orde", "distancia_m"]],
+        on=["edicion", "orde"],
+        how="left",
+        validate="m:1",
+    )
+    df_hist["ritmo_s_km"] = np.where(
+        df_hist["tempo"].notna() & df_hist["distancia_m"].notna() & (df_hist["distancia_m"] > 0),
+        (df_hist["tempo"] / (df_hist["distancia_m"] / 1000.0)).round(2),
+        np.nan,
+    )
+
+    cols_part_hist = [
+        "edicion",
+        "persoa",
+        "carreira",
+        "orde",
+        "p_absoluto",
+        "sexo",
+        "p_sexo",
+        "categoria",
+        "p_categoria",
+        "tempo",
+        "ritmo_s_km",
+    ]
+    participacions_historico = df_hist[cols_part_hist].copy()
+    participacions_historico.to_csv("datos/clean/participacions_historico.csv", index=False)
+
+    n_2025 = (participacions_historico["edicion"] == 2025).sum()
+    n_2026 = (participacions_historico["edicion"] == 2026).sum()
+    repetidores = len(
+        set(participacions_historico.loc[participacions_historico["edicion"] == 2025, "persoa"])
+        & set(participacions_historico.loc[participacions_historico["edicion"] == 2026, "persoa"])
+    )
+    print(
+        f"Histórico integrado (O3): 2025={n_2025} filas, 2026={n_2026} filas, "
+        f"persoas que repiten entre edicións={repetidores}"
+    )
+    return participacions_historico, carreiras_historico
+
+
 def executar_integracion():
     ENV = Path(".env")
     load_dotenv(ENV)
@@ -91,6 +197,8 @@ def executar_integracion():
     os.makedirs("datos/clean", exist_ok=True)
     participacions.to_csv("datos/clean/participacions.csv", index=False)
     carreiras.to_csv("datos/clean/carreiras.csv", index=False)
+
+    integrar_edicion_anterior(df_junto, carreiras, key)
 
     os.makedirs("output", exist_ok=True)
 
