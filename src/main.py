@@ -8,6 +8,12 @@ from src.descarga.carreiras import (
     descargar_metadatos,
 )
 from src.descarga.inscritos import descargar_inscritos
+from src.descarga.edicion_anterior import (
+    descubrir_edicion_anterior,
+    descargar_metadatos_2025,
+    descargar_distancias_2026,
+    descargar_resultados_2025,
+)
 from src.descarga.san_silvestre import descargar_san_silvestre
 from src.descarga.meteoroloxia import descargar_meteoroloxia
 from src.limpeza.config import EXTERNAL_DIR, INTERIM_DIR
@@ -43,6 +49,11 @@ def descargar_datos() -> None:
     descargar_san_silvestre()
     descargar_meteoroloxia()
 
+    carreiras_2025 = descubrir_edicion_anterior()
+    descargar_metadatos_2025(carreiras_2025)
+    descargar_distancias_2026()
+    descargar_resultados_2025(carreiras_2025)
+
     print("\n" + "=" * 60)
     print("RESUMEN FINAL DEL PIPELINE")
     print("=" * 60)
@@ -57,7 +68,7 @@ def descargar_datos() -> None:
     print(f"\nCarreras procesadas: {len(df_carreiras)}")
     print(f"Participaciones totales: {total_participacions}")
     print(f"Inscritos en el circuito: {len(df_inscritos)}")
-    print(f"Archivos CSV generados: {len(resumen) + 4}")
+    print(f"Archivos CSV generados: {len(resumen) + 11}")
     print(f"Directorio de salida: {INTERIM}")
     print("\nDescarga completada correctamente.")
 
