@@ -963,3 +963,28 @@ La fase de descarga conserva los resultados publicados.
 El cálculo de puntuaciones, la identificación de personas
 y la comparación con la clasificación oficial corresponden
 a las fases posteriores de integración y análisis.
+
+
+### O4. Clasificación oficial — Limpeza e calidade de datos
+
+#### Funcionamento
+
+O módulo `src/limpeza/` procesa os datos en bruto da clasificación individual oficial e da sétima proba do circuíto (`datos/interim/clasificacion/`) xerando os ficheiros limpos en `datos/external/clasificacion/` segundo o Contrato de Datos, sen modificar o conxunto de seis carreiras da parte obrigatoria:
+
+- **Clasificación oficial (`limpar_clasificacion()`)**: Normalización de `nome` e `apelidos` a maiúsculas sen tildes, conversión de coma decimal a punto para tipar `puntos` como `float64` e `num_probas` como `Int64`, desagregación de `p_sexo` (`M-1`) e `p_categoria` (`SUB14M-1`) e eliminación de duplicados estritos sobre os 515 rexistros.
+- **Novo Mesoiro 2026 (`carreira_07_clean.csv`)**: Reutilización de `limpar_carreira()` sobre as 556 participacións da sétima proba, validando os tempos dentro dos limiares establecidos e normalizando o rexistro sen categoría (`"NO"` $\rightarrow$ `"SEN CATEGORIA"`).
+- **Metadatos das 7 probas de 2026 (`clasificacion/carreiras_clean.csv`)**: Reutilización de `limpar_carreiras_2025()` para tipar `orde` e `distancia_m` a `Int64`, normalizar `nome` e estandarizar `fecha` a `dd/mm/yyyy`.
+
+#### Contrato de datos de saída
+
+Arquivos xerados en `datos/external/clasificacion/`:
+
+| Arquivo | Columnas e tipos (`dtype`) |
+| :--- | :--- |
+| `clasificacion_clean.csv` | `p_absoluto` (`Int64`), `nome` (`string`), `apelidos` (`string`), `puntos` (`float64`), `num_probas` (`Int64`), `sexo` (`string`), `p_sexo` (`Int64`), `categoria` (`string`), `p_categoria` (`Int64`) |
+| `carreira_07_clean.csv` | `p_absoluto` (`Int64`), `dorsal` (`string`), `nome` (`string`), `apelidos` (`string`), `sexo` (`string`), `p_sexo` (`Int64`), `categoria` (`string`), `p_categoria` (`Int64`), `tempo` (`float64`) |
+| `carreiras_clean.csv` | `orde` (`Int64`), `nome` (`string`), `fecha` (`string`), `distancia_m` (`Int64`) |
+
+#### Validación
+
+Os 3 ficheiros xerados (515 persoas clasificadas, 556 participacións en Novo Mesoiro 2026 e 7 metadatos completos de 2026) superaron a auditoría automática de esquema, tipos e normalización (`auditar_taboa_clean` en `notebooks/02_calidade_e_limpeza.ipynb`), completando os **22 ficheiros limpos** do proxecto sen erros.
