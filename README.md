@@ -56,7 +56,7 @@ python -m pip install -r requirements.txt
 Para a fase de integración, é necesario crear un ficheiro `.env` na raíz do proxecto (nunca subido ao repositorio) coa chave secreta compartida polo equipo:
 
 ```env
-HMAC_SECRET_KEY="[ENCHER: chave secreta compartida polo equipo]"
+KEY="chave_secreta_compartida_polo_equipo"
 ```
 
 Comprobación previa do `robots.txt`:
@@ -158,7 +158,7 @@ El código de descarga se ha organizado en módulos dentro de `src/descarga/`:
 | `scraper.py` | Descarga de páginas HTML y gestión de la caché local. |
 | `carreiras.py` | Descubrimiento de carreras, categorías Absolutas, paginación, extracción de resultados y metadatos. |
 | `inscritos.py` | Extracción de inscritos y validación del contador oficial. |
-| `../main.py` | Punto de entrada único para descarga y limpieza. |
+| `../main.py` | Punto de entrada único para descarga, limpeza e integración. |
 
 #### Funcionamiento
 
@@ -293,11 +293,30 @@ O perfilado previo, o informe de decisións de limpeza por dimensión de calidad
 
 ### 3.3. Integración e pseudonimización
 
-> **[ENCHER POR NICO — Integración (`src/integracion/`)]**
-> - **Estrutura e execución**: Módulos empregados e comando de execución para xerar `datos/clean/participacions.csv` e `datos/clean/carreiras.csv`.
-> - **Unión e cruzamento**: Consolidación das 5.390 participacións coa orde de carreira e cruzamento con `inscritos_clean.csv` para etiquetar `tipo` (`circuito` vs. `proba`).
-> - **Ligazón de persoas**: Comprobación da fiabilidade do dorsal (indicar cantos dorsais reutilizados e cantas persoas con varios dorsais se detectaron), regra de clave (`dorsal` para inscritos e `nome` + `apelidos` normalizados para corredores por proba), limitacións (falsos positivos por homónimos e falsos negativos por variacións ortográficas) e número de casos dubidosos atopados.
-> - **Pseudonimización (HMAC-SHA256)**: Cálculo do identificador de 12 caracteres mediante a chave secreta de `.env` e verificación de integridade (5.390 filas de entrada = 5.390 filas de saída).
+O módulo `src/integracion/integrar.py` encárgase de consolidar as probas limpas, identificar a modalidade de participación de cada corredor, ligar as persoas ao longo do circuíto, pseudonimizar os rexistros sensibles e xerar tanto as táboas limpas finais en `datos/clean/` como as entregas diferenciadas en `output/`.
+
+#### Unión e cruzamento cos inscritos
+
+- **Consolidación (`pd.concat`)**: Únense os seis ficheiros limpos (`carreira_01_clean.csv` a `carreira_06_clean.csv`) nun único conxunto de **5.390 participacións**, engadindo a columna identificadora de proba (`carreira`) e asegurando tipos enteiros anulables (`Int64`) en `p_absoluto`, `p_sexo` e `tempo`.
+- **Cruzamento coa lista de inscritos (`pd.merge` con `validate="m:1"` e `indicator=True`)**: Crúzase a táboa consolidada cos dorsais únicos de `inscritos_clean.csv` (2.345 inscritos). As coincidencias (`_merge == "both"`) etiquétanse como `tipo = "circuito"` (**3.856 participacións**) e o resto como `tipo = "proba"` (**1.534 participacións**).
+
+#### Ligazón de persoas e análise de erros
+
+- **Comprobación da fiabilidade do dorsal**: Na modalidade `proba` detectáronse **302 dorsais reutilizados** por persoas distintas entre diferentes carreiras e **192 corredores por proba** que participaron con dorsais distintos ao longo do ano. Polo tanto, o dorsal **non é fiable** fóra dos inscritos no circuíto.
+- **Regra de clave aplicada**:
+  - Se `tipo == "circuito"`: o dorsal é fixo durante todo o ano, polo que se emprega `DORSAL_<dorsal>`.
+  - Se `tipo == "proba"`: ao non ser fiable o dorsal, emprégase o nome completo normalizado (`NOME_<nome> <apelidos>`).
+- **Casos dubidosos e limitacións**:
+  - Detectáronse **0 casos dubidosos** (ningunha clave repetida dentro dunha mesma carreira).
+  - *Falsos positivos*: Poderían producirse unicamente se dúas persoas homónimas exactas participasen na modalidade `proba` en carreiras distintas.
+  - *Falsos negativos*: Poden ocorrer se un corredor `proba` presenta variacións ortográficas ou un só apelido entre carreiras, ou se unha persoa corre inicialmente unha proba solta (`NOME_...`) e posteriormente se inscribe no circuíto (`DORSAL_...`).
+
+#### Pseudonimización (HMAC-SHA256) e táboas de saída
+
+- Cada `clave_persoa` substitúese por un código hexadecimal de 12 caracteres calculado mediante **HMAC-SHA256** utilizando a variable secreta `KEY` definida no ficheiro `.env` local.
+- Elimínanse as columnas identificativas (`nome`, `apelidos`, `dorsal` e claves auxiliares) e expórtanse en `datos/clean/`:
+  - `participacions.csv`: **5.390 filas** verificadas mediante `assert` (sen perda nin duplicación de rexistros) coas columnas `p_absoluto, persoa, carreira, sexo, p_sexo, categoria, p_categoria, tempo, tipo`.
+  - `carreiras.csv`: **6 filas** cos metadatos das probas (`orde, nome, fecha`).
 
 ---
 
@@ -454,8 +473,8 @@ O ficheiro `meteoroloxia_clean.csv` superou a auditoría automática de esquema,
 
 #### Integración
 
-> **[ENCHER POR NICO — Integración O1]**
-> - Unión de `meteoroloxia_clean.csv` con `carreiras.csv` para xerar `carreiras_meteoroloxia.csv` segundo o contrato de datos.
+- **Unión 1:1 coas carreiras (`pd.merge` por `orde`)**: Crúzanse os metadatos limpos de `carreiras.csv` con `datos/external/meteoroloxia_clean.csv` validando unha relación estrita `1:1` sobre as seis probas.
+- **Saída (`datos/clean/carreiras_meteoroloxia.csv`)**: Ficheiro de 6 filas coas columnas do contrato de datos (`orde, nome, fecha, id_estacion, nome_estacion, temperatura_c, precipitacion_mm, validacion_temperatura, validacion_precipitacion, chuvia`), mantendo intacto o ficheiro base `carreiras.csv`.
 
 #### Análise
 
@@ -633,8 +652,9 @@ O ficheiro `san_silvestre_clean.csv` (5.366 filas, 0 duplicados) superou a audit
 
 #### Integración
 
-> **[ENCHER POR NICO — Integración O2]**
-> - Ligazón entre `san_silvestre_clean.csv`, `inscritos_clean.csv` e os datos de Coruña Corre 2026 mediante nome normalizado e HMAC-SHA256, tratamento de casos ambiguos/homónimos e xeración de `san_silvestre_integrada.csv`.
+- **Ligazón sen clave común (`NOME_<nome> <apelidos>` + HMAC-SHA256)**: Ao non existir dorsal compartido entre a San Silvestre e Coruña Corre, crúzan-se os 5.366 rexistros limpos de `san_silvestre_clean.csv` cos participantes de Coruña Corre 2026 e con `inscritos_clean.csv` empregando o nome completo normalizado e pseudonimizado co mesmo segredo HMAC-SHA256.
+- **Auditoría de ligazón (`estado_ligazon`)**: Clasifícase cada corredor en `"ligado_unico"` (coincidencia sen ambigüidades), `"sen_coincidencia"` (non participou en Coruña Corre 2026) ou `"ambiguo_homonimo"` (cando existe máis dunha persoa distinta co mesmo nome e apelidos exactos en Coruña Corre, permitindo cuantificar posibles falsos positivos).
+- **Saída (`datos/clean/san_silvestre_integrada.csv`)**: Ficheiro de 5.366 filas sen nomes nin dorsais coas columnas `persoa, sexo, categoria, p_absoluto, tempo, participou_coruna_corre, inscrito_circuito, num_carreiras_coruna_corre, estado_ligazon` (`[ENCHER: participantes CC 2026, inscritos circuíto e casos ambiguos amosados pola consola ao executar]`).
 
 #### Análise
 
@@ -838,8 +858,11 @@ Os 9 ficheiros xerados (5.857 participacións históricas de 2025, 7 metadatos d
 
 #### Integración
 
-> **[ENCHER POR NICO — Integración O3]**
-> - Integración das edicións 2025 e 2026 cos seus metadatos e distancias, cálculo de `ritmo_s_km`, ligazón interanual de persoas e xeración de `participacions_historico.csv` e `carreiras_historico.csv`.
+- **Consolidación interanual (2025 + 2026)**: Únense as 7 probas limpas de 2025 (5.857 participacións) e as 6 probas de 2026 (5.390 participacións) nun conxunto de **11.247 rexistros**, xunto cos seus metadatos e distancias oficiais.
+- **Ligazón entre edicións e cálculo de ritmo (`ritmo_s_km`)**: Como os dorsais cambian dun ano a outro, líganse as persoas entre edicións mediante o nome completo normalizado (`NOME_<nome> <apelidos>`) pseudonimizado con HMAC-SHA256 (`[ENCHER: número de persoas que repiten entre edicións amosado pola consola]`). Crúzase cada participación coa distancia da proba para calcular o ritmo en segundos por quilómetro (`tempo / (distancia_m / 1000)`).
+- **Saídas en `datos/clean/`**:
+  - `carreiras_historico.csv`: **13 filas** (7 de 2025 + 6 de 2026) coas columnas `edicion, orde, nome, fecha, distancia_m`.
+  - `participacions_historico.csv`: **11.247 filas** sen nomes nin dorsais coas columnas `edicion, persoa, carreira, orde, p_absoluto, sexo, p_sexo, categoria, p_categoria, tempo, ritmo_s_km`.
 
 #### Análise
 
@@ -1055,8 +1078,11 @@ Os 3 ficheiros xerados (515 persoas clasificadas, 556 participacións en Novo Me
 
 #### Integración
 
-> **[ENCHER POR NICO — Integración O4]**
-> - Cálculo da clasificación segundo as regras de puntuación e desempate do regulamento oficial a partir das 7 probas e dos inscritos, e xeración de `clasificacion_oficial.csv` e `clasificacion_calculada.csv`.
+- **Cálculo segundo o regulamento oficial**: Únense as 7 probas de 2026 (incluíndo Novo Mesoiro, con 5.946 participacións totais), fíltranse os corredores inscritos no circuíto (`inscritos_clean.csv`) e calcúlase a puntuación por proba segundo o posto entre inscritos, seleccionando as persoas cun mínimo de **5 probas completadas** e sumando os seus **5 mellores resultados** (menor puntuación).
+- **Homoxeneización da clave `persoa`**: Como `clasificacion_clean.csv` non inclúe dorsal, ambas táboas pseudonimízanse polo nome completo normalizado (`NOME_<nome> <apelidos>`) con HMAC-SHA256 para permitir o cruzamento directo persoa a persoa na fase de análise.
+- **Saídas en `datos/clean/`**:
+  - `clasificacion_oficial.csv`: **515 filas** coas columnas `persoa, p_absoluto, sexo, p_sexo, categoria, p_categoria, puntos, num_probas`.
+  - `clasificacion_calculada.csv`: **`[ENCHER: número de clasificados calculados]` filas** coas columnas `persoa, p_absoluto, sexo, p_sexo, categoria, p_categoria, puntos, num_probas, distancia_total_m`.
 
 #### Análise
 
@@ -1066,13 +1092,11 @@ A análise da comparación entre as dúas clasificacións pódese atopar no note
 
 ## 5. Entregas por destinatario (`output/`)
 
-> **[ENCHER POR NICO — Entregas segundo o destinatario (apartado 4.7)]**
-
 | Destinatario | Arquivo(s) en `output/` | Datos que contén | Técnicas aplicadas e xustificación |
 | :--- | :--- | :--- | :--- |
-| **Nota de prensa ou web municipal** | `[ENCHER: ruta do ficheiro]` | `[ENCHER: descrición das columnas/táboas]` | **Agregación**: `[ENCHER: xustificación]` |
-| **Equipo de investigación sobre rendemento deportivo** | `[ENCHER: ruta do ficheiro]` | `[ENCHER: descrición das columnas]` | **Pseudonimización (HMAC) + Xeneralización**: `[ENCHER: grupos de idade e valor de k calculado]` |
-| **Organización do circuíto** | `[ENCHER: ruta do ficheiro]` | `[ENCHER: descrición das columnas]` | **Minimización**: `[ENCHER: xustificación dos datos necesarios e prohibición de cesión a terceiros]` |
+| **Nota de prensa ou web municipal** | `output/prensa_participacion.csv` | Táboa agrupada por `carreira`, `sexo` e `categoria` co reconto total de `participantes`. | **Agregación completa**: elimina calquera dato individual; só publica cifras estatísticas agregadas sen risco de identificación. |
+| **Equipo de investigación sobre rendemento deportivo** | `output/investigacion_rendemento.csv` | Datos fila a fila con `persoa`, `carreira`, `tipo`, `sexo`, `grupo_idade` e `tempo`. | **Pseudonimización (HMAC-SHA256) + Xeneralización ($k$-anonimato)**: agrúpase `categoria` en 4 grandes bloques (`SUB20-23`, `SENIOR`, `MASTER_1_2`, `MASTER_3_PLUS_ESP`) e exclúense os 3 rexistros sen sexo (`SIN DATOS DEL DORSAL`), acadando un valor de **$k \ge 10$** sobre os cuasi-identificadores (`carreira`, `sexo`, `grupo_idade`). |
+| **Organización do circuíto** | `output/organizacion_participacions.csv` | Identificación administrativa básica: `dorsal`, `nome`, `apelidos`, `carreira` e `tipo`. | **Minimización de datos**: inclúe só os campos imprescindibles para xestionar as participacións, omitindo tempos e clasificacións. Ao conter datos persoais, está excluído do repositorio mediante `.gitignore` e non pode ser cedido a terceiros conforme ao artigo 13 do regulamento. |
 
 ---
 
@@ -1092,7 +1116,7 @@ O traballo organizouse mediante issues asignadas, ramas por tarefa (`issue-n`) e
 | :--- | :--- | :--- | :--- |
 | **Marta** | Descarga (`src/descarga/`) | Scraping paxinado, caché en bytes, `robots.txt` e legalidade, descarga de O1–O4 e 37 probas unitarias | `[ENCHER: ligazóns ás issues e PRs de Marta]` |
 | **Aroa** | Limpeza (`src/limpeza/`, `02_calidade_e_limpeza.ipynb`) | Perfilado, normalización, auditoría dos 22 ficheiros limpos (parte base + O1–O4) e informe de calidade | [Issues pechadas](https://github.com/nicolasjimenezfdwirtz2627-ai/scrapping-coruna-corre/issues?q=is%3Aissue+state%3Aclosed+assignee%3Aaroat-iabd) · [Pull Requests](https://github.com/nicolasjimenezfdwirtz2627-ai/scrapping-coruna-corre/pulls?q=is%3Apr+state%3Aclosed+author%3Aaroat-iabd) |
-| **Nico** | Integración (`src/integracion/`) | Unión de carreiras, ligazón de persoas, pseudonimización HMAC-SHA256, integración de O1–O4 e entregas `output/` | `[ENCHER: ligazóns ás issues e PRs de Nico]` |
+| **Nico** | Integración (`src/integracion/`) | Unión de carreiras, ligazón de persoas, pseudonimización HMAC-SHA256, integración de O1–O4 e entregas `output/` | [Issues pechadas](https://github.com/nicolasjimenezfdwirtz2627-ai/scrapping-coruna-corre/issues?q=is%3Aissue+state%3Aclosed+assignee%3Anicolasjimenezfdwirtz2627-ai) · [Pull Requests](https://github.com/nicolasjimenezfdwirtz2627-ai/scrapping-coruna-corre/pulls?q=is%3Apr+state%3Aclosed+author%3Anicolasjimenezfdwirtz2627-ai) |
 | **Mel** | Análise (`notebooks/analise.ipynb`) | Resposta ás preguntas de participación e rendemento, gráficas, interpretación e análise das partes opcionais O1–O4 | [Issues pechadas](https://github.com/nicolasjimenezfdwirtz2627-ai/scrapping-coruna-corre/issues?q=is%3Aissue+state%3Aclosed+assignee%3AMelVarela) · [Pull Requests](https://github.com/nicolasjimenezfdwirtz2627-ai/scrapping-coruna-corre/pulls?q=is%3Apr+state%3Aclosed+author%3AMelVarela) |
 
 ---
@@ -1150,9 +1174,16 @@ Durante o desenvolvemento da fase de limpeza e auditoría (parte base e partes o
 
 * Redactar probas unitarias en ``tests/test_limpeza.py`` con datos ficticios e revisar a documentación técnica do informe de calidade.
 
-> **[ENCHER POR NICO — Uso da IA nas fases de Limpeza, Integración e Análise]**
-> - Indicar as ferramentas utilizadas (p. ex., ChatGPT / Gemini) e para que tarefas concretas de programación, revisión ou documentación se empregaron, confirmando que non se introduciron datos persoais reais.
+### Fase 3. Integración e Protección de Datos (Nico)
 
-### Fase 3. Análise (Mel)
+Durante o desenvolvemento da fase de integración (`src/integracion/integrar.py`), pseudonimización, xeración de entregas por destinatario e integración das partes opcionais (O1–O4) utilizouse Gemini como asistente de apoio técnico para:
+
+* Estructurar os cruzamentos en `pandas` (`pd.merge` con validacións `1:1` e `m:1`), depurar tipos anulables (`Int64`) e verificar o cálculo de métricas derivadas como `ritmo_s_km` e `estado_ligazon`.
+* Validar a implementación da pseudonimización mediante `HMAC-SHA256` e o cálculo de $k$-anonimato no ficheiro de investigación.
+* Revisar a coherencia co Contrato de Datos e redactar a documentación técnica da fase de integración.
+
+Todo o código foi executado e verificado localmente sobre os datos do proxecto comprobando os totais de filas e a ausencia de casos dubidosos. Non se compartiron datos persoais reais coa ferramenta de IA.
+
+### Fase 4. Análise (Mel)
 
 Non se utilizaron ferramentas de Intelixencia Artificial xenerativa para a realización do código dos notebooks de análise, nin para o análise das diversas gráficas, visualizacións e dos datos obtidos.
