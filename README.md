@@ -215,43 +215,11 @@ Cada integrante del grupo puede generar los archivos localmente mediante el cód
 
 ## USO DE IA
 
-Durante el desarrollo de la fase de descarga se ha utilizado ChatGPT como herramienta de apoyo para comprender el funcionamiento del scraping, organizar la estructura del código, desarrollar y revisar funciones, resolver dudas técnicas y preparar las pruebas y la documentación.
+Durante el desarrollo del proyecto se ha utilizado ChatGPT como herramienta de apoyo para la comprensión de conceptos, la programación, la refactorización y revisión del código, la resolución de errores, el diseño de pruebas automatizadas y la elaboración de documentación.
 
-Las funciones se han ejecutado y comprobado progresivamente en el entorno local, verificando los resultados obtenidos y su adecuación a los requisitos del proyecto.
+En la fase de descarga, tanto en la parte obligatoria como en las cuatro opcionales, se ha utilizado especialmente para comprender la estructura de las fuentes de datos, reutilizar funciones, interpretar expresiones regulares y detectar inconsistencias. También ha servido de apoyo durante la revisión de los análisis y la interpretación de sus resultados.
 
-No se han compartido nombres, apellidos ni registros personales reales con la herramienta de inteligencia artificial. Las pruebas automatizadas se han realizado utilizando datos ficticios.
-
-En la parte opcional de meteorología se ha utilizado ChatGPT como apoyo para comprender la estructura de la API de MeteoGalicia, reutilizar el código de descarga existente, desarrollar las funciones de extracción y preparar las pruebas automatizadas.
-
-Las respuestas de la API se han comprobado mediante Postman y Python, verificando los resultados reales, el cumplimiento del contrato de datos y la reproducibilidad del proceso mediante la caché local.
-
-En la parte opcional de San Silvestre se ha utilizado ChatGPT como apoyo para analizar la estructura de la web, refactorizar el motor de descarga, reutilizar funciones existentes y diseñar las pruebas automatizadas.
-
-Se han revisado y corregido los errores detectados durante el desarrollo y se ha comprobado la retrocompatibilidad con los datos originales de Coruña Corre.
-
-La extracción real, las pruebas unitarias y las comprobaciones de reproducibilidad se han ejecutado y verificado en el entorno local. No se han compartido datos personales con el asistente de IA.
-En la parte opcional de edición anterior (O3), se utilizó
-inteligencia artificial como herramienta de apoyo para
-planificar la refactorización de las funciones existentes,
-comprender las expresiones regulares utilizadas en la extracción
-de metadatos, detectar errores, diseñar pruebas automatizadas
-y revisar la documentación.
-
-La implementación, ejecución de las descargas, comprobación
-de los resultados reales y validación de la reproducibilidad
-se realizaron en el entorno local de desarrollo.
-
-En la parte opcional de clasificación oficial (O4), se
-utilizó inteligencia artificial como apoyo para revisar
-el reglamento, diseñar la reutilización del motor de
-descarga, diagnosticar las inconsistencias de las cabeceras
-HTML, elaborar pruebas automatizadas y revisar la
-documentación.
-
-La ejecución de las descargas, la inspección de las
-respuestas reales y las pruebas de reproducibilidad
-se realizaron en el entorno local de desarrollo.
-No se compartieron datos personales con el asistente de IA.
+ La ejecución del código, la validación de los resultados reales y las pruebas de reproducibilidad se han realizado en el entorno local por los integrantes responsables. No se han introducido nombres, apellidos ni registros personales sin pseudonimizar en la herramienta de IA. Las pruebas automatizadas se han realizado utilizando datos ficticios.
 
 ## Calidade e Limpeza de Datos (`src/limpeza`)
 
