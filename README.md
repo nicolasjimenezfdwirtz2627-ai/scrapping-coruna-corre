@@ -303,9 +303,10 @@ O perfilado previo, o informe de decisións de limpeza por dimensión de calidad
 
 ### 3.4. Análise de datos
 
-O análise de datos pódese atopar no caderno `analise.ipynb` na carpeta `notebooks/`. Para poder executar o caderno en caso de que non mostre as execucións, será necesario executar primeiro o script `main.py` para obter os datos.
+O análise de datos pódese atopar no caderno `analise.ipynb` na carpeta `notebooks/`, onde diversas gráficas están acompañadas de comentarios razoados. Para poder executar o caderno en caso de que non mostre as execucións, será necesario executar primeiro o script `main.py` para obter os datos.
 
-> **[ENCHER POR MEL — Análise (`notebooks/analise.ipynb`)]**
+O análise do notebook centrase nos seguintes tres apartados:
+
 > - **Participación**: Evolución por sexo ao longo das 6 carreiras, distribución por categorías de idade e diferenzas entre sexos.
 > - **Inscritos no circuíto vs. corredores por proba**: Porcentaxes por carreira, media de carreiras por persoa inscrita, abandonos, repetición de corredores por proba e comparativa de postos medios.
 > - **Rendemento**: Distribución de tempos por categoría e sexo, comparativa de mellora entre a primeira e a última carreira e xustificación metodolóxica do uso do ritmo (`s/km`) ou percentil fronte ao tempo bruto debido ás distintas distancias das probas.
@@ -458,8 +459,9 @@ O ficheiro `meteoroloxia_clean.csv` superou a auditoría automática de esquema,
 
 #### Análise
 
-> **[ENCHER POR MEL — Análise O1]**
-> - Análise da relación entre chuvia e participación (especialmente nos corredores por proba) e entre temperatura e tempos, explicando as conclusións e limitacións estatísticas.
+O análise dos datos obtidos podese atopar no notebook `analise_meteoroloxia`, onde se poden visualizar diversas gráficas que relacionan a información obtida cos resultados e a participación.
+
+En xeral, a conclusión final da análise é que non se dispón de suficintes puntos de datos en respecto ás carreiras para chegar a conclusións sólidas.
 
 ---
 
@@ -636,8 +638,7 @@ O ficheiro `san_silvestre_clean.csv` (5.366 filas, 0 duplicados) superou a audit
 
 #### Análise
 
-> **[ENCHER POR MEL — Análise O2]**
-> - Número e porcentaxe de corredores da San Silvestre que participaron posteriormente en Coruña Corre 2026, inscritos no circuíto e distribución por sexo e categoría de idade.
+A análise dos datos obtidos pódese atopar no notebook `analise_san_silvestre`, onde se analiza a relación entre os corredores da San Silvestre e do circuito de Coruña Corre.
 
 ---
 
@@ -842,8 +843,7 @@ Os 9 ficheiros xerados (5.857 participacións históricas de 2025, 7 metadatos d
 
 #### Análise
 
-> **[ENCHER POR MEL — Análise O3]**
-> - Comparación entre 2025 e 2026: participación por sexo e categoría nas probas comúns, persoas que repiten dun ano a outro e evolución de tempos e ritmos (`s/km`).
+A análise dos datos obtidos pódese atopar no notebook `analise_anterior`, onde ademais se atopan varias gráficas e copilacións de datos para entender mellor a evolución da participación e do rendemento con respecto á edición do ano pasado.
 
 ---
 
@@ -1060,8 +1060,7 @@ Os 3 ficheiros xerados (515 persoas clasificadas, 556 participacións en Novo Me
 
 #### Análise
 
-> **[ENCHER POR MEL — Análise O4]**
-> - Xeración de `comparacion_clasificacion.csv`, comparación persoa a persoa entre a clasificación oficial e a calculada, gráficas e explicación das discrepancias atopadas.
+A análise da comparación entre as dúas clasificacións pódese atopar no notebook `analise_clasificacion`, onde se realiza unha comparación persoa a persoa entre a clasificación que calculamos e a xeral, e se mostran e analizan as discrepancias entre ambas.
 
 ---
 
@@ -1094,7 +1093,7 @@ O traballo organizouse mediante issues asignadas, ramas por tarefa (`issue-n`) e
 | **Marta** | Descarga (`src/descarga/`) | Scraping paxinado, caché en bytes, `robots.txt` e legalidade, descarga de O1–O4 e 37 probas unitarias | `[ENCHER: ligazóns ás issues e PRs de Marta]` |
 | **Aroa** | Limpeza (`src/limpeza/`, `02_calidade_e_limpeza.ipynb`) | Perfilado, normalización, auditoría dos 22 ficheiros limpos (parte base + O1–O4) e informe de calidade | [Issues pechadas](https://github.com/nicolasjimenezfdwirtz2627-ai/scrapping-coruna-corre/issues?q=is%3Aissue+state%3Aclosed+assignee%3Aaroat-iabd) · [Pull Requests](https://github.com/nicolasjimenezfdwirtz2627-ai/scrapping-coruna-corre/pulls?q=is%3Apr+state%3Aclosed+author%3Aaroat-iabd) |
 | **Nico** | Integración (`src/integracion/`) | Unión de carreiras, ligazón de persoas, pseudonimización HMAC-SHA256, integración de O1–O4 e entregas `output/` | `[ENCHER: ligazóns ás issues e PRs de Nico]` |
-| **Mel** | Análise (`notebooks/analise.ipynb`) | Resposta ás preguntas de participación e rendemento, gráficas, interpretación e análise das partes opcionais O1–O4 | `[ENCHER: ligazóns ás issues e PRs de Mel]` |
+| **Mel** | Análise (`notebooks/analise.ipynb`) | Resposta ás preguntas de participación e rendemento, gráficas, interpretación e análise das partes opcionais O1–O4 | [Issues pechadas](https://github.com/nicolasjimenezfdwirtz2627-ai/scrapping-coruna-corre/issues?q=is%3Aissue+state%3Aclosed+assignee%3AMelVarela) · [Pull Requests](https://github.com/nicolasjimenezfdwirtz2627-ai/scrapping-coruna-corre/pulls?q=is%3Apr+state%3Aclosed+author%3AMelVarela) |
 
 ---
 
@@ -1151,5 +1150,9 @@ Durante o desenvolvemento da fase de limpeza e auditoría (parte base e partes o
 
 * Redactar probas unitarias en ``tests/test_limpeza.py`` con datos ficticios e revisar a documentación técnica do informe de calidade.
 
-> **[ENCHER POR NICO / MEL — Uso da IA nas fases de Limpeza, Integración e Análise]**
+> **[ENCHER POR NICO — Uso da IA nas fases de Limpeza, Integración e Análise]**
 > - Indicar as ferramentas utilizadas (p. ex., ChatGPT / Gemini) e para que tarefas concretas de programación, revisión ou documentación se empregaron, confirmando que non se introduciron datos persoais reais.
+
+### Fase 3. Análise (Mel)
+
+Non se utilizaron ferramentas de Intelixencia Artificial xenerativa para a realización do código dos notebooks de análise, nin para o análise das diversas gráficas, visualizacións e dos datos obtidos.
