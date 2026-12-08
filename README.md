@@ -215,43 +215,11 @@ Cada integrante del grupo puede generar los archivos localmente mediante el cód
 
 ## USO DE IA
 
-Durante el desarrollo de la fase de descarga se ha utilizado ChatGPT como herramienta de apoyo para comprender el funcionamiento del scraping, organizar la estructura del código, desarrollar y revisar funciones, resolver dudas técnicas y preparar las pruebas y la documentación.
+Durante el desarrollo del proyecto se ha utilizado ChatGPT como herramienta de apoyo para la comprensión de conceptos, la programación, la refactorización y revisión del código, la resolución de errores, el diseño de pruebas automatizadas y la elaboración de documentación.
 
-Las funciones se han ejecutado y comprobado progresivamente en el entorno local, verificando los resultados obtenidos y su adecuación a los requisitos del proyecto.
+En la fase de descarga, tanto en la parte obligatoria como en las cuatro opcionales, se ha utilizado especialmente para comprender la estructura de las fuentes de datos, reutilizar funciones, interpretar expresiones regulares y detectar inconsistencias. También ha servido de apoyo durante la revisión de los análisis y la interpretación de sus resultados.
 
-No se han compartido nombres, apellidos ni registros personales reales con la herramienta de inteligencia artificial. Las pruebas automatizadas se han realizado utilizando datos ficticios.
-
-En la parte opcional de meteorología se ha utilizado ChatGPT como apoyo para comprender la estructura de la API de MeteoGalicia, reutilizar el código de descarga existente, desarrollar las funciones de extracción y preparar las pruebas automatizadas.
-
-Las respuestas de la API se han comprobado mediante Postman y Python, verificando los resultados reales, el cumplimiento del contrato de datos y la reproducibilidad del proceso mediante la caché local.
-
-En la parte opcional de San Silvestre se ha utilizado ChatGPT como apoyo para analizar la estructura de la web, refactorizar el motor de descarga, reutilizar funciones existentes y diseñar las pruebas automatizadas.
-
-Se han revisado y corregido los errores detectados durante el desarrollo y se ha comprobado la retrocompatibilidad con los datos originales de Coruña Corre.
-
-La extracción real, las pruebas unitarias y las comprobaciones de reproducibilidad se han ejecutado y verificado en el entorno local. No se han compartido datos personales con el asistente de IA.
-En la parte opcional de edición anterior (O3), se utilizó
-inteligencia artificial como herramienta de apoyo para
-planificar la refactorización de las funciones existentes,
-comprender las expresiones regulares utilizadas en la extracción
-de metadatos, detectar errores, diseñar pruebas automatizadas
-y revisar la documentación.
-
-La implementación, ejecución de las descargas, comprobación
-de los resultados reales y validación de la reproducibilidad
-se realizaron en el entorno local de desarrollo.
-
-En la parte opcional de clasificación oficial (O4), se
-utilizó inteligencia artificial como apoyo para revisar
-el reglamento, diseñar la reutilización del motor de
-descarga, diagnosticar las inconsistencias de las cabeceras
-HTML, elaborar pruebas automatizadas y revisar la
-documentación.
-
-La ejecución de las descargas, la inspección de las
-respuestas reales y las pruebas de reproducibilidad
-se realizaron en el entorno local de desarrollo.
-No se compartieron datos personales con el asistente de IA.
+ La ejecución del código, la validación de los resultados reales y las pruebas de reproducibilidad se han realizado en el entorno local por los integrantes responsables. No se han introducido nombres, apellidos ni registros personales sin pseudonimizar en la herramienta de IA. Las pruebas automatizadas se han realizado utilizando datos ficticios.
 
 ## Calidade e Limpeza de Datos (`src/limpeza`)
 
@@ -831,17 +799,18 @@ Se mantienen el User-Agent identificativo, la pausa de
 
 #### Incidencia detectada durante la descarga
 
-La web presenta dos variantes para la cabecera que
+La web presenta tres variantes para la cabecera que
 representa el número de pruebas:
 
 - `desempate1`
 - `Nº Pruebas`
+- `Nº carreras`
 
 Esta inconsistencia provocó inicialmente un error en la
 tercera página de la clasificación.
 
 Se resolvió mediante un diccionario de equivalencias
-que permite interpretar ambas variantes sin alterar
+que permite interpretar las tres variantes sin alterar
 los valores originales.
 
 Se incorporaron pruebas automatizadas específicas para
@@ -916,7 +885,7 @@ Estas pruebas comprueban:
 
 - Reconocimiento de la cabecera Nº Pruebas.
 - Reconocimiento de la cabecera desempate1.
-- Equivalencia entre ambas variantes.
+- Equivalencia entre las variantes.
 - Detección de cabeceras incorrectas.
 - Detección de filas incompletas.
 - Conservación del contrato de datos.
@@ -988,3 +957,79 @@ Arquivos xerados en `datos/external/clasificacion/`:
 #### Validación
 
 Os 3 ficheiros xerados (515 persoas clasificadas, 556 participacións en Novo Mesoiro 2026 e 7 metadatos completos de 2026) superaron a auditoría automática de esquema, tipos e normalización (`auditar_taboa_clean` en `notebooks/02_calidade_e_limpeza.ipynb`), completando os **22 ficheiros limpos** do proxecto sen erros.
+
+
+## Configuración e execución
+
+Antes de executar o pipeline completo, é necesario
+dispoñer dun ficheiro `.env` na raíz do proxecto,
+coa variable `KEY` para a pseudonimización mediante
+HMAC-SHA256.
+
+Todos os integrantes deben utilizar a mesma chave,
+compartida por unha canle privada. Este ficheiro
+nunca debe subirse ao repositorio.
+
+Desde a raíz do proxecto:
+
+    python3 -m venv .venv
+    source .venv/bin/activate
+    python -m pip install -r requirements.txt
+    python -m src.main
+
+Unha vez xerados os datos, poden executarse os
+notebooks do directorio `notebooks/`.
+
+Para executar as probas automatizadas:
+
+    python -m pytest -q
+
+## Peche da fase de descarga
+
+| Conxunto de datos | Rexistros |
+|---|---:|
+| Coruña Corre 2026 (6 probas) | 5390 |
+| Inscritos no circuíto | 2345 |
+| Meteoroloxía | 6 |
+| San Silvestre 2025 | 5366 |
+| Coruña Corre 2025 (7 probas) | 5857 |
+| Novo Mesoiro 2026 | 556 |
+| Clasificación oficial | 515 |
+
+En total, obtivéronse 17169 rexistros de participación
+en carreiras e xeráronse 22 ficheiros CSV intermedios,
+incluíndo metadatos e fontes complementarias.
+
+Desenvolvéronse 37 probas automatizadas de descarga
+con datos ficticios e peticións HTTP simuladas.
+
+Reutilizouse o motor de descarga, paginación e caché
+nas catro partes opcionais.
+
+## Reparto do traballo
+
+- Marta Mariño: descarga, caché, legalidade e probas.
+- Aroa Torres: calidade e limpeza.
+- Nicolás Jiménez: integración e pseudonimización.
+- Mel Varela: análise e visualización.
+
+### Aportación de Marta Mariño
+
+| Tarefa | Issue | Pull request |
+|---|---|---|
+| Descarga obrigatoria | #1 | #6 |
+| O1. Meteoroloxía | #10 | #27 |
+| O2. San Silvestre | #14 | #28 |
+| O3. Edición anterior | #18 | #31 |
+| O4. Clasificación | #22 | #36 |
+
+Tamén se realizaron revisións e correccións das
+pull requests de análise #26, #39, #40, #41 e #42.
+
+Estas revisións permitiron detectar erros de reconto,
+problemas na comparación de distancias, coincidencias
+ambiguas e discrepancias no cálculo da puntuación.
+
+## Presentación
+
+[Presentación do proxecto en PDF](presentacion/presentacion_coruna_corre.pdf)
