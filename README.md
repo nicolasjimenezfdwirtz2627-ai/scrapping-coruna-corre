@@ -1,21 +1,79 @@
 # scrapping-coruna-corre
 
-## Estructura do proxecto
+Pipeline completo de obtención, limpeza, integración, pseudonimización e análise de datos do circuíto de carreiras populares **Coruña Corre 2026** (Sistemas de Big Data · UD1 · P2).
 
-```
+---
+
+## Índice
+
+1. [Estructura do proxecto e execución](#1-estructura-do-proxecto-e-execución)
+2. [Legalidade e protección de datos](#2-legalidade-e-protección-de-datos)
+3. [Parte Base · Coruña Corre 2026](#3-parte-base--coruña-corre-2026)
+   - [3.1. Descarga de datos](#31-descarga-de-datos)
+   - [3.2. Calidade e limpeza de datos](#32-calidade-e-limpeza-de-datos)
+   - [3.3. Integración e pseudonimización](#33-integración-e-pseudonimización)
+   - [3.4. Análise de datos](#34-análise-de-datos)
+4. [Partes opcionais](#4-partes-opcionais)
+   - [4.1. O1 · Meteoroloxía](#41-o1--meteoroloxía)
+   - [4.2. O2 · San Silvestre](#42-o2--san-silvestre)
+   - [4.3. O3 · Edición anterior (2025)](#43-o3--edición-anterior-2025)
+   - [4.4. O4 · Clasificación oficial do circuíto](#44-o4--clasificación-oficial-do-circuíto)
+5. [Entregas por destinatario (`output/`)](#5-entregas-por-destinatario-output)
+6. [Presentación](#6-presentación)
+7. [Reparto do traballo e colaboración en GitHub](#7-reparto-do-traballo-e-colaboración-en-github)
+8. [Uso de IA](#8-uso-de-ia)
+
+---
+
+## 1. Estructura do proxecto e execución
+
+```text
 scrapping-coruna-corre/
-├── .env                  # Configuración
-├── requirements.txt      # Depedencias de python
-├── datos/                # Os datos
-    ├── clean/            # Os datos limpos
-    ├── external/         # Os datos que non veñen da páxina da carreira
-    ├── interim/          # Os datos sen anonimizar
-    └── raw/              # Os datos tal e como chegan
-└── notebooks/            # Os notebooks do proxecto
-
+├── .env                  # Configuración (chave secreta HMAC, non subido a GitHub)
+├── requirements.txt      # Dependencias de Python
+├── datos/                # Os datos (excluídos de GitHub mediante .gitignore)
+│   ├── clean/            # Os datos integrados e pseudonimizados
+│   ├── external/         # Os datos limpos e auditados (Contrato de Datos)
+│   ├── interim/          # Os datos extraídos en bruto sen anonimizar
+│   └── raw/              # Os HTML e JSON tal e como chegan da web/API
+├── notebooks/            # Os notebooks do proxecto
+├── output/               # Entregas diferenciadas por destinatario
+├── presentacion/         # Presentación en PDF para a defensa oral
+├── src/                  # Código fonte modular (descarga, limpeza, integración)
+└── tests/                # Probas unitarias
 ```
 
-## Legalidade e protección de datos
+### Instalación e execución xeral
+
+Desde a raíz do repositorio, utilizando Python 3 e un entorno virtual:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+```
+
+Para a fase de integración, é necesario crear un ficheiro `.env` na raíz do proxecto (nunca subido ao repositorio) coa chave secreta compartida polo equipo:
+
+```env
+HMAC_SECRET_KEY="[ENCHER: chave secreta compartida polo equipo]"
+```
+
+Comprobación previa do `robots.txt`:
+
+```bash
+python -m src.descarga.legalidad
+```
+
+Execución completa do pipeline:
+
+```bash
+python -m src.main
+```
+
+---
+
+## 2. Legalidade e protección de datos
 
 ### Comprobación do robots.txt
 
@@ -71,11 +129,15 @@ Para proteger los datos personales y realizar una extracción responsable, aplic
 - Publicar únicamente resultados que no permitan identificar a los participantes.
 - Limitar el acceso a los datos personales y su conservación a lo necesario para el proyecto.
 
-## Fase 1. Descarga de datos
+---
+
+## 3. Parte Base · Coruña Corre 2026
+
+### 3.1. Descarga de datos
 
 La primera fase del pipeline consiste en obtener automáticamente los resultados de las carreras, la información de cada evento y la lista de inscritos en el circuito Coruña Corre de 2026.
 
-### Fuentes de datos
+#### Fuentes de datos
 
 - Resultados de la edición: https://corunacorre.com/es/web/resultado/edicion-63
 - Información de las carreras: páginas individuales de los eventos de Coruña Corre.
@@ -85,7 +147,7 @@ Fecha de descarga: 25/11/2026.
 
 Se han seleccionado las seis primeras carreras del circuito y únicamente sus categorías Absolutas (2008 e anteriores). Se ha excluido la séptima carrera, Novo Mesoiro, para respetar el alcance establecido en el enunciado.
 
-### Estructura del código
+#### Estructura del código
 
 El código de descarga se ha organizado en módulos dentro de `src/descarga/`:
 
@@ -98,7 +160,7 @@ El código de descarga se ha organizado en módulos dentro de `src/descarga/`:
 | `inscritos.py` | Extracción de inscritos y validación del contador oficial. |
 | `../main.py` | Punto de entrada único para descarga y limpieza. |
 
-### Funcionamiento
+#### Funcionamiento
 
 El programa parte de la página de resultados de la edición de 2026 y sigue el enlace de resultados por evento para descubrir las carreras disponibles.
 
@@ -112,27 +174,7 @@ Cada página se almacena en bytes dentro de `datos/raw/`. Si el archivo ya exist
 
 Los resultados extraídos se guardan en `datos/interim/` mediante pandas, respetando el contrato de datos acordado por el grupo.
 
-### Ejecución de la descarga
-
-Desde la raíz del repositorio, utilizando Python 3 y un entorno virtual:
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-```
-
-Comprobación previa del robots.txt:
-
-```bash
-python -m src.descarga.legalidad
-```
-
-Ejecución completa del pipeline:
-
-```bash
-python -m src.main
-```
+#### Ejecución de la descarga
 
 También es posible ejecutar las extracciones de forma independiente desde sus módulos:
 
@@ -141,7 +183,7 @@ python -m src.descarga.carreiras
 python -m src.descarga.inscritos
 ```
 
-### Resultados obtenidos
+#### Resultados obtenidos
 
 | Carrera | Páginas HTML | Filas extraídas |
 |---|---:|---:|
@@ -155,7 +197,7 @@ python -m src.descarga.inscritos
 
 La lista de inscritos se ha obtenido recorriendo 94 páginas y extrayendo 2345 registros, coincidiendo exactamente con el contador publicado por la web.
 
-### Contrato de datos
+#### Contrato de datos
 
 Los archivos generados en `datos/interim/` son:
 
@@ -173,7 +215,7 @@ Las fechas de las carreras se representan mediante el formato `dd/mm/yyyy`.
 
 En la lista de inscritos no se incorporan al CSV los campos relativos al pago y al estado de inscripción, puesto que no forman parte del contrato de datos.
 
-### Validación de la descarga
+#### Validación de la descarga
 
 Se han realizado las siguientes comprobaciones:
 
@@ -189,7 +231,7 @@ Se han realizado las siguientes comprobaciones:
 
 También se ha ejecutado el pipeline completo bloqueando las peticiones HTTP mediante `unittest.mock`. El resultado ha sido satisfactorio: se han regenerado los ocho CSV sin realizar ninguna llamada a `requests.get()`.
 
-### Pruebas automatizadas
+#### Pruebas automatizadas
 
 Se han desarrollado ocho pruebas unitarias en `tests/test_descarga.py`, utilizando datos ficticios y peticiones HTTP simuladas.
 
@@ -207,59 +249,21 @@ Resultado obtenido:
 
 Las pruebas permiten comprobar el funcionamiento de la descarga, la caché, la extracción de tablas, la paginación y el contador de inscritos sin necesidad de conectarse a la web.
 
-### Protección de los archivos generados
+#### Protección de los archivos generados
 
 Los HTML originales y los CSV intermedios contienen datos personales, por lo que no se incluyen en el repositorio.
 
 Cada integrante del grupo puede generar los archivos localmente mediante el código proporcionado, evitando publicar los datos personales en GitHub.
 
-## USO DE IA
+---
 
-Durante el desarrollo de la fase de descarga se ha utilizado ChatGPT como herramienta de apoyo para comprender el funcionamiento del scraping, organizar la estructura del código, desarrollar y revisar funciones, resolver dudas técnicas y preparar las pruebas y la documentación.
+### 3.2. Calidade e limpeza de datos
 
-Las funciones se han ejecutado y comprobado progresivamente en el entorno local, verificando los resultados obtenidos y su adecuación a los requisitos del proyecto.
+Este módulo (`src/limpeza`) encárgase de perfilar, limpar, normalizar e auditar os datos en bruto almacenados en `datos/interim/` para xerar os conxuntos de datos finais en `datos/external/`, cumprindo estritamente co **Contrato de Datos** e coa protección de datos persoais (**RGPD**).
 
-No se han compartido nombres, apellidos ni registros personales reales con la herramienta de inteligencia artificial. Las pruebas automatizadas se han realizado utilizando datos ficticios.
+#### Estrutura do módulo
 
-En la parte opcional de meteorología se ha utilizado ChatGPT como apoyo para comprender la estructura de la API de MeteoGalicia, reutilizar el código de descarga existente, desarrollar las funciones de extracción y preparar las pruebas automatizadas.
-
-Las respuestas de la API se han comprobado mediante Postman y Python, verificando los resultados reales, el cumplimiento del contrato de datos y la reproducibilidad del proceso mediante la caché local.
-
-En la parte opcional de San Silvestre se ha utilizado ChatGPT como apoyo para analizar la estructura de la web, refactorizar el motor de descarga, reutilizar funciones existentes y diseñar las pruebas automatizadas.
-
-Se han revisado y corregido los errores detectados durante el desarrollo y se ha comprobado la retrocompatibilidad con los datos originales de Coruña Corre.
-
-La extracción real, las pruebas unitarias y las comprobaciones de reproducibilidad se han ejecutado y verificado en el entorno local. No se han compartido datos personales con el asistente de IA.
-En la parte opcional de edición anterior (O3), se utilizó
-inteligencia artificial como herramienta de apoyo para
-planificar la refactorización de las funciones existentes,
-comprender las expresiones regulares utilizadas en la extracción
-de metadatos, detectar errores, diseñar pruebas automatizadas
-y revisar la documentación.
-
-La implementación, ejecución de las descargas, comprobación
-de los resultados reales y validación de la reproducibilidad
-se realizaron en el entorno local de desarrollo.
-
-En la parte opcional de clasificación oficial (O4), se
-utilizó inteligencia artificial como apoyo para revisar
-el reglamento, diseñar la reutilización del motor de
-descarga, diagnosticar las inconsistencias de las cabeceras
-HTML, elaborar pruebas automatizadas y revisar la
-documentación.
-
-La ejecución de las descargas, la inspección de las
-respuestas reales y las pruebas de reproducibilidad
-se realizaron en el entorno local de desarrollo.
-No se compartieron datos personales con el asistente de IA.
-
-## Calidade e Limpeza de Datos (`src/limpeza`)
-
-Este módulo encárgase de perfilar, limpar, normalizar e auditar os datos en bruto almacenados en `datos/interim/` para xerar os conxuntos de datos finais en `datos/external/`, cumprindo estritamente co **Contrato de Datos** e coa protección de datos persoais (**RGPD**).
-
-### Estrutura do módulo
-
-* **`src/limpeza/config.py`**: Define as rutas de entrada/saida (`INTERIM_DIR`, `EXTERNAL_DIR`), os esquemas de columnas esixidos polo contrato e os limiares de validación temporal ($600\text{ s}$ a $14\,400\text{ s}$).
+* **`src/limpeza/config.py`**: Define as rutas de entrada/saída (`INTERIM_DIR`, `EXTERNAL_DIR`), os esquemas de columnas esixidos polo contrato e os limiares de validación temporal ($600\text{ s}$ a $14\,400\text{ s}$).
 * **`src/limpeza/normalizadores.py`**: Contén as funcións puras de transformación e estandarización:
   * *Textos (`nome`, `apelidos`, nomes de carreira)*: Conversión a `MAIÚSCULAS`, eliminación de tildes/diacríticos mediante descomposición Unicode (`NFD`) e colapso de espazos dobres.
   * *Dorsais (`dorsal`)*: Limpeza de cadeas nulas (`"nan"`, `"None"`) e eliminación de sufixos decimais (`.0`).
@@ -267,31 +271,54 @@ Este módulo encárgase de perfilar, limpar, normalizar e auditar os datos en br
   * *Categorías especiais*: Unificación de variantes baixo `"ESPECIAL"` e `"SEN CATEGORIA"` sen descartar participantes.
   * *Tempos (`tempo`)*: Conversión de `HH:MM:SS` ou `MM:SS` a segundos (`float64`). Os rexistros faltantes, con formato inválido ou fóra de rango biolóxico convértense a `NaN` mantendo a fila do corredor para non alterar os conteos de participación.
   * *Datas (`fecha`)*: Estandarización ao formato estrito `dd/mm/yyyy`.
-* **`src/limpeza/limpador.py`**: Orquestra o pipeline completo de limpeza e eliminación de duplicados para carreiras individuais, inscritos, metadatos, meteoroloxía e San Silvestre.
+* **`src/limpeza/limpador.py`**: Orquestra o pipeline completo de limpeza e eliminación de duplicados para carreiras individuais, inscritos, metadatos, meteoroloxía, San Silvestre, edición anterior e clasificación oficial.
 * **`src/limpeza/perfilado.py`**: Xera o perfilado previo de calidade e realiza a auditoría final de esquema, tipos de datos (`dtypes`), nulos e normalización sobre `datos/external/` sen expoñer nomes nin apelidos.
-  - *Meteoroloxía (`temperatura_c`, `precipitacion_mm`, `chuvia`)*: Validación de códigos de MeteoGalicia e limiares físicos (convertendo medicións inválidas a `NaN`) e cálculo da variable booleana `chuvia`.
+* **`src/main.py`**: Punto de entrada único para executar o pipeline completo por liña de comandos.
 
+#### Contrato de datos de saída
 
+Arquivos xerados en `datos/external/`:
 
-## Partes opcionáis
-  * *Desagregación de columnas mesturadas*: Separación mediante expresións regulares de `p_sexo` (ex. `M-3` $\rightarrow$ `sexo="M"`, `p_sexo=3`) e `p_categoria` (ex. `MS2M-1` $\rightarrow$ `categoria="MS2M"`, rescate de `sexo` se faltaba e `p_categoria=1`)[cite: 7, 9].
-  * *Categorías especiais*: Unificación de variantes baixo `"ESPECIAL"` e `"SEN CATEGORIA"` sen descartar participantes[cite: 9].
-  * *Tempos (`tempo`)*: Conversión de `HH:MM:SS` ou `MM:SS` a segundos (`float64`). Os rexistros faltantes, con formato inválido ou fóra de rango biolóxico convértense a `NaN` mantendo a fila do corredor para non alterar os conteos de participación[cite: 9].
-  * *Datas (`fecha`)*: Estandarización ao formato estrito `dd/mm/yyyy`[cite: 7, 9].
-* **`src/limpeza/limpador.py`**: Orquestra o pipeline completo de limpeza e eliminación de duplicados para carreiras individuais, inscritos e metadatos[cite: 7].
-* **`src/limpeza/perfilado.py`**: Xera o perfilado previo de calidade e realiza a auditoría final de esquema, tipos de datos (`dtypes`), nulos e normalización sobre `datos/external/` sen expoñer nomes nin apelidos[cite: 10].
-* **`src/main.py`**: Punto de entrada único para executar o pipeline completo por liña de comandos[cite: 8].
+| Arquivo | Columnas e tipos (`dtype`) |
+| :--- | :--- |
+| `carreira_01_clean.csv` a `carreira_06_clean.csv` | `p_absoluto` (`Int64`), `dorsal` (`string`), `nome` (`string`), `apelidos` (`string`), `sexo` (`string`), `p_sexo` (`Int64`), `categoria` (`string`), `p_categoria` (`Int64`), `tempo` (`float64`) |
+| `inscritos_clean.csv` | `nome` (`string`), `apelidos` (`string`), `dorsal` (`string`) |
+| `carreiras_clean.csv` | `orde` (`Int64`), `nome` (`string`), `fecha` (`string`) |
 
+#### Informe de calidade e validación
 
+O perfilado previo, o informe de decisións de limpeza por dimensión de calidade (completitude, validez, consistencia, unicidade e exactitude) e a auditoría automática de todos os ficheiros limpos documéntanse de forma executable en `notebooks/02_calidade_e_limpeza.ipynb`.
 
-## Análise de datos
+---
 
-O análise de datos podese atopar no cuaderno `analise` na carpeta `notebooks`. Para poder executar o cuaderno en caso de que non mostre as execucións, será necesario executar primeiro o script `main.py` para obter os datos.
+### 3.3. Integración e pseudonimización
 
+> **[ENCHER POR NICO — Integración (`src/integracion/`)]**
+> - **Estrutura e execución**: Módulos empregados e comando de execución para xerar `datos/clean/participacions.csv` e `datos/clean/carreiras.csv`.
+> - **Unión e cruzamento**: Consolidación das 5.390 participacións coa orde de carreira e cruzamento con `inscritos_clean.csv` para etiquetar `tipo` (`circuito` vs. `proba`).
+> - **Ligazón de persoas**: Comprobación da fiabilidade do dorsal (indicar cantos dorsais reutilizados e cantas persoas con varios dorsais se detectaron), regra de clave (`dorsal` para inscritos e `nome` + `apelidos` normalizados para corredores por proba), limitacións (falsos positivos por homónimos e falsos negativos por variacións ortográficas) e número de casos dubidosos atopados.
+> - **Pseudonimización (HMAC-SHA256)**: Cálculo do identificador de 12 caracteres mediante a chave secreta de `.env` e verificación de integridade (5.390 filas de entrada = 5.390 filas de saída).
 
-### O1. Meteorología — Descarga de datos
+---
 
-#### Fuente de datos
+### 3.4. Análise de datos
+
+O análise de datos pódese atopar no caderno `analise.ipynb` na carpeta `notebooks/`. Para poder executar o caderno en caso de que non mostre as execucións, será necesario executar primeiro o script `main.py` para obter os datos.
+
+> **[ENCHER POR MEL — Análise (`notebooks/analise.ipynb`)]**
+> - **Participación**: Evolución por sexo ao longo das 6 carreiras, distribución por categorías de idade e diferenzas entre sexos.
+> - **Inscritos no circuíto vs. corredores por proba**: Porcentaxes por carreira, media de carreiras por persoa inscrita, abandonos, repetición de corredores por proba e comparativa de postos medios.
+> - **Rendemento**: Distribución de tempos por categoría e sexo, comparativa de mellora entre a primeira e a última carreira e xustificación metodolóxica do uso do ritmo (`s/km`) ou percentil fronte ao tempo bruto debido ás distintas distancias das probas.
+
+---
+
+## 4. Partes opcionais
+
+### 4.1. O1 · Meteoroloxía
+
+#### Descarga de datos
+
+##### Fuente de datos
 
 Para obtener los datos meteorológicos históricos se utiliza la API pública de MeteoGalicia, concretamente el servicio de datos diarios de estaciones meteorológicas.
 
@@ -304,7 +331,7 @@ Para obtener los datos meteorológicos históricos se utiliza la API pública de
 
 [Documentación de la API](https://www.meteogalicia.gal/datosred/infoweb/meteo/docs/rss/JSON_EstacionsDiarios_es.pdf)
 
-#### Funcionamiento
+##### Funcionamiento
 
 El módulo `src/descarga/meteoroloxia.py` obtiene automáticamente las fechas de las seis carreras a partir de `datos/interim/carreiras_raw.csv`.
 
@@ -316,7 +343,7 @@ Las mediciones se identifican mediante el código del parámetro, sin depender d
 
 Se conservan los códigos de validación originales de MeteoGalicia para su posterior tratamiento durante la fase de limpieza.
 
-#### Ejecución
+##### Ejecución
 
 Desde la raíz del proyecto, con el entorno virtual activado:
 
@@ -328,7 +355,7 @@ Es necesario disponer previamente del archivo `datos/interim/carreiras_raw.csv`,
 
 No se necesitan nuevas dependencias, claves de API ni variables de entorno.
 
-#### Contrato de datos
+##### Contrato de datos
 
 Archivo generado: `datos/interim/meteoroloxia_raw.csv`.
 
@@ -345,7 +372,7 @@ Archivo generado: `datos/interim/meteoroloxia_raw.csv`.
 
 El CSV se genera con codificación UTF-8, separador de coma y sin índice de pandas.
 
-#### Resultados obtenidos
+##### Resultados obtenidos
 
 | Carrera | Fecha | Temperatura (°C) | Precipitación (mm) |
 |---|---|---:|---:|
@@ -360,7 +387,7 @@ Se han obtenido seis registros meteorológicos, con ocho columnas y sin valores 
 
 Las doce mediciones presentan un código de validación 1 (válido original).
 
-#### Pruebas y validación
+##### Pruebas y validación
 
 Se han implementado ocho pruebas unitarias en `tests/test_meteoroloxia.py` para comprobar:
 
@@ -385,7 +412,7 @@ También se han ejecutado correctamente las ocho pruebas de la descarga original
 
 Se ha comprobado la reproducibilidad del proceso bloqueando las peticiones HTTP mediante unittest.mock. El programa ha regenerado un CSV idéntico al original utilizando exclusivamente la caché local, sin realizar peticiones HTTP.
 
-#### Limitaciones
+##### Limitaciones
 
 Los datos representan la temperatura media y la precipitación acumulada del día completo, no exclusivamente de las horas durante las que se celebra cada carrera.
 
@@ -393,10 +420,9 @@ Se utiliza una misma estación meteorológica como referencia para las seis carr
 
 El reducido número de carreras analizadas limita las conclusiones estadísticas y no permite establecer relaciones causales entre las condiciones meteorológicas y la participación o el rendimiento.
 
+#### Limpeza e calidade de datos
 
-### O1. Meteoroloxía — Limpeza e calidade de datos
-
-#### Funcionamento
+##### Funcionamento
 
 O módulo `src/limpeza/` procesa `datos/interim/meteoroloxia_raw.csv` mediante `limpar_meteoroloxia()` e xera `datos/external/meteoroloxia_clean.csv` segundo o Contrato de Datos:
 
@@ -405,7 +431,7 @@ O módulo `src/limpeza/` procesa `datos/interim/meteoroloxia_raw.csv` mediante `
 - **Control de medicións inválidas**: Validación dos códigos de MeteoGalicia (`lnCodigoValidacion`) e dos limiares físicos razoables ($-15\,^\circ\text{C}$ a $45\,^\circ\text{C}$ e $0\,\text{mm}$ a $300\,\text{mm}$), transformando medicións inválidas ou valores sentinela (como `-9999`) en `NaN` sen eliminar a fila da proba.
 - **Variable derivada (`chuvia`)**: Creación da columna booleana (`boolean`) que indica `True` cando `precipitacion_mm > 0`, `False` cando é `0.0` e `pd.NA` se falta o dato.
 
-#### Contrato de datos de saída
+##### Contrato de datos de saída
 
 Arquivo xerado: `datos/external/meteoroloxia_clean.csv`.
 
@@ -421,14 +447,27 @@ Arquivo xerado: `datos/external/meteoroloxia_clean.csv`.
 | `validacion_precipitacion` | `string` | Código de validación da precipitación (`1`). |
 | `chuvia` | `boolean` | Indicador booleano de precipitación (`True` nas carreiras 1, 2, 3 e 6; `False` nas 4 e 5). |
 
-#### Validación
+##### Validación
 
 O ficheiro `meteoroloxia_clean.csv` superou a auditoría automática de esquema, tipos e normalización (`auditar_taboa_clean` en `notebooks/02_calidade_e_limpeza.ipynb`) e as probas unitarias en `tests/test_limpeza.py` (probando medicións válidas, códigos inválidos `9`/`0` e valores sentinela).
 
+#### Integración
 
-### O2. San Silvestre — Descarga de datos
+> **[ENCHER POR NICO — Integración O1]**
+> - Unión de `meteoroloxia_clean.csv` con `carreiras.csv` para xerar `carreiras_meteoroloxia.csv` segundo o contrato de datos.
 
-#### Fuente de datos y legalidad
+#### Análise
+
+> **[ENCHER POR MEL — Análise O1]**
+> - Análise da relación entre chuvia e participación (especialmente nos corredores por proba) e entre temperatura e tempos, explicando as conclusións e limitacións estatísticas.
+
+---
+
+### 4.2. O2 · San Silvestre
+
+#### Descarga de datos
+
+##### Fuente de datos y legalidad
 
 - Web: https://sansilvestrecoruna.com/
 - Edición seleccionada: 2025.
@@ -443,7 +482,7 @@ La ausencia de robots.txt no implica autorización para reutilizar los datos. El
 
 Se mantienen las medidas de extracción responsable utilizadas en la parte obligatoria: User-Agent propio, timeout de 20 segundos, pausa de 1,5 segundos entre peticiones y caché local.
 
-#### Refactorización y reutilización de código
+##### Refactorización y reutilización de código
 
 Para evitar duplicar código, se ha refactorizado la función descargar_resultados() del módulo src/descarga/carreiras.py.
 
@@ -466,7 +505,7 @@ La refactorización se ha validado regenerando los seis CSV originales de Coruñ
 - 0 peticiones HTTP.
 - Archivos originales no modificados.
 
-#### Funcionamiento
+##### Funcionamiento
 
 El módulo src/descarga/san_silvestre.py localiza automáticamente la edición de 2025 desde el histórico de resultados.
 
@@ -476,7 +515,7 @@ Se recorren todas las páginas de resultados hasta finalizar la paginación, sin
 
 Los HTML originales se almacenan en datos/raw/san_silvestre/.
 
-#### Ejecución
+##### Ejecución
 
 Desde la raíz del proyecto, con el entorno virtual activado:
 
@@ -486,7 +525,7 @@ python -m src.descarga.san_silvestre
 
 La descarga es independiente del pipeline principal y no necesita nuevas dependencias ni variables de entorno.
 
-#### Contrato de datos
+##### Contrato de datos
 
 Archivo generado: datos/interim/san_silvestre_raw.csv.
 
@@ -504,7 +543,7 @@ Se conservan los valores originales de la fuente, sin realizar transformaciones 
 
 El CSV utiliza codificación UTF-8, separador de coma y no incluye el índice de pandas.
 
-#### Resultados obtenidos
+##### Resultados obtenidos
 
 | Indicador | Resultado |
 |---|---:|
@@ -519,7 +558,7 @@ El CSV utiliza codificación UTF-8, separador de coma y no incluye el índice de
 | Tamaño de los HTML almacenados | 24 MB |
 | Tamaño aproximado del CSV | 293 KB |
 
-#### Pruebas y validación
+##### Pruebas y validación
 
 Se han implementado seis pruebas en tests/test_san_silvestre.py:
 
@@ -544,7 +583,7 @@ Se ha validado la reproducibilidad del proceso bloqueando las peticiones HTTP y 
 
 El CSV obtenido contiene los mismos 5366 registros y es idéntico byte a byte al original.
 
-#### Protección de datos
+##### Protección de datos
 
 Los HTML originales y los CSV contienen datos personales y permanecen exclusivamente en el entorno local.
 
@@ -552,7 +591,7 @@ Las carpetas datos/raw/ y datos/interim/ están excluidas del control de version
 
 Las pruebas automatizadas utilizan exclusivamente datos ficticios.
 
-#### Limitaciones
+##### Limitaciones
 
 La clasificación principal incluye tanto la categoría Absoluta como la Andaina, con participantes nacidos en 2014 y anteriores.
 
@@ -560,10 +599,9 @@ Las categorías de edad pueden diferir de las utilizadas en Coruña Corre, por l
 
 Los dorsales no constituyen una clave común entre ambas competiciones. La vinculación posterior deberá basarse en nombres normalizados y pseudonimizados, teniendo en cuenta posibles homónimos, errores ortográficos y coincidencias ambiguas.
 
+#### Limpeza e calidade de datos
 
-### O2. San Silvestre — Limpeza e calidade de datos
-
-#### Funcionamento
+##### Funcionamento
 
 O módulo `src/limpeza/` procesa `datos/interim/san_silvestre_raw.csv` mediante `limpar_san_silvestre()` (reutilizando `limpar_carreira()`) e xera `datos/external/san_silvestre_clean.csv` segundo o Contrato de Datos:
 
@@ -571,7 +609,7 @@ O módulo `src/limpeza/` procesa `datos/interim/san_silvestre_raw.csv` mediante 
 - **Normalización textual e categorías especiais**: Estandarización de `nome` e `apelidos` a maiúsculas sen tildes nin espazos dobres. Ampliación de `normalizar_categoria_especial()` para mapear os 7 rexistros sen categoría nin sexo (`p_sexo="—"` e `p_categoria="NO-1"` a `"NO-7"`) como `"SEN CATEGORIA"` mantendo `NaN` en `sexo` e `p_sexo` sen descartar participacións.
 - **Tempos**: Conversión dos 5.366 tempos a segundos (`float64`), comprobando que o 100% se atopan dentro do rango biolóxico válido.
 
-#### Contrato de datos de saída
+##### Contrato de datos de saída
 
 Arquivo xerado: `datos/external/san_silvestre_clean.csv`.
 
@@ -587,13 +625,27 @@ Arquivo xerado: `datos/external/san_silvestre_clean.csv`.
 | `p_categoria` | `Int64` | Posto dentro da súa categoría. |
 | `tempo` | `float64` | Tempo total en segundos. |
 
-#### Validación
+##### Validación
 
 O ficheiro `san_silvestre_clean.csv` (5.366 filas, 0 duplicados) superou a auditoría automática de esquema, tipos e normalización (`auditar_taboa_clean` en `notebooks/02_calidade_e_limpeza.ipynb`).
 
-### O3. Edición anterior — Descarga de datos
+#### Integración
 
-#### Fuente de datos
+> **[ENCHER POR NICO — Integración O2]**
+> - Ligazón entre `san_silvestre_clean.csv`, `inscritos_clean.csv` e os datos de Coruña Corre 2026 mediante nome normalizado e HMAC-SHA256, tratamento de casos ambiguos/homónimos e xeración de `san_silvestre_integrada.csv`.
+
+#### Análise
+
+> **[ENCHER POR MEL — Análise O2]**
+> - Número e porcentaxe de corredores da San Silvestre que participaron posteriormente en Coruña Corre 2026, inscritos no circuíto e distribución por sexo e categoría de idade.
+
+---
+
+### 4.3. O3 · Edición anterior (2025)
+
+#### Descarga de datos
+
+##### Fuente de datos
 
 Se utiliza el histórico oficial del circuito Coruña Corre:
 
@@ -603,7 +655,7 @@ Se utiliza el histórico oficial del circuito Coruña Corre:
 Se descargan las siete carreras de la edición 2025,
 seleccionando exclusivamente sus clasificaciones absolutas.
 
-#### Refactorización y reutilización de código
+##### Refactorización y reutilización de código
 
 Se generalizan las funciones de descubrimiento de carreras,
 categorías y extracción de metadatos de `carreiras.py`,
@@ -619,7 +671,7 @@ También se separa la obtención del HTML informativo de la
 extracción de fechas y distancias, permitiendo reutilizar
 la misma respuesta para ambos datos.
 
-#### Funcionamiento
+##### Funcionamiento
 
 1. Descubrimiento de las siete carreras de 2025.
 2. Localización automática de sus categorías absolutas.
@@ -632,7 +684,7 @@ Se mantienen las medidas de descarga responsable:
 User-Agent identificativo, pausa de 1,5 segundos,
 timeout de 20 segundos y reutilización de la caché local.
 
-#### Ejecución
+##### Ejecución
 
 Desde la raíz del proyecto, con el entorno virtual activado:
 
@@ -640,7 +692,7 @@ Desde la raíz del proyecto, con el entorno virtual activado:
 python -m src.descarga.edicion_anterior
 ```
 
-#### Contrato de datos
+##### Contrato de datos
 
 Los HTML originales de 2025 se almacenan en:
 
@@ -666,7 +718,7 @@ Con las columnas:
 
 Todos los CSV utilizan codificación UTF-8 y separador coma.
 
-#### Resultados obtenidos
+##### Resultados obtenidos
 
 | Carrera | Fecha | Distancia (m) | Páginas | Participaciones |
 |---|---|---:|---:|---:|
@@ -688,7 +740,7 @@ Se han generado nueve CSV:
 Las siete clasificaciones presentan cero filas completamente
 duplicadas y cero campos vacíos.
 
-#### Comparación de distancias
+##### Comparación de distancias
 
 | Carrera | 2025 (m) | 2026 (m) |
 |---|---:|---:|
@@ -703,7 +755,7 @@ Las diferencias de distancia justifican la utilización
 del ritmo en segundos por kilómetro durante el análisis
 comparativo, en lugar de comparar directamente los tiempos.
 
-#### Pruebas y validación
+##### Pruebas y validación
 
 Se incorporan ocho nuevas pruebas automatizadas en
 `tests/test_edicion_anterior.py`.
@@ -735,14 +787,14 @@ la caché local.
 Los archivos originales permanecieron intactos y se comprobó
 la compatibilidad de los metadatos de 2026.
 
-#### Protección de datos
+##### Protección de datos
 
 Los HTML y CSV con datos personales permanecen exclusivamente
 en el entorno local y están excluidos mediante `.gitignore`.
 
 Las pruebas automatizadas utilizan datos ficticios.
 
-#### Limitaciones
+##### Limitaciones
 
 La edición histórica incluye siete carreras, mientras que
 la parte obligatoria de 2026 incluye seis.
@@ -759,10 +811,9 @@ El ritmo por kilómetro permite ajustar las diferencias de
 distancia, aunque no elimina otros factores como el desnivel,
 las características del recorrido o las condiciones ambientales.
 
+#### Limpeza e calidade de datos
 
-### O3. Edición anterior — Limpeza e calidade de datos
-
-#### Funcionamento
+##### Funcionamento
 
 O módulo `src/limpeza/` procesa os datos históricos de 2025 (`datos/interim/edicion_2025/`) e as distancias oficiais de 2026 (`datos/interim/distancias_2026_raw.csv`) xerando os 9 ficheiros limpos en `datos/external/` segundo o Contrato de Datos:
 
@@ -770,7 +821,7 @@ O módulo `src/limpeza/` procesa os datos históricos de 2025 (`datos/interim/ed
 - **Clasificacións históricas de 2025 (`carreira_01_clean.csv` a `carreira_07_clean.csv`)**: Reutilización de `limpar_carreira()` sobre os 5.857 rexistros das sete probas para separar sexo, categoría e postos, normalizar nomes e apelidos e mapear os 24 rexistros sen categoría (`"NO"` / `"—"`) como `"SEN CATEGORIA"` mantendo `NaN` en `sexo` e `p_sexo`.
 - **Control de tempos anómalos**: Detección e conversión a `NaN` de 6 rexistros con tempos superiores a 10 horas (`10:28:19` a `10:51:54`) na carreira 5 (Volta a Oza 2025) debidos a erros de lectura de chip, conservando as filas para non alterar a participación.
 
-#### Contrato de datos de saída
+##### Contrato de datos de saída
 
 Arquivos xerados en `datos/external/`:
 
@@ -780,13 +831,27 @@ Arquivos xerados en `datos/external/`:
 | `edicion_2025/carreiras_clean.csv` | `orde` (`Int64`), `nome` (`string`), `fecha` (`string`), `distancia_m` (`Int64`) |
 | `distancias_2026_clean.csv` | `orde` (`Int64`), `distancia_m` (`Int64`) |
 
-#### Validación
+##### Validación
 
 Os 9 ficheiros xerados (5.857 participacións históricas de 2025, 7 metadatos de 2025 e 6 distancias de 2026) superaron a auditoría automática de esquema, tipos e normalización (`auditar_taboa_clean` en `notebooks/02_calidade_e_limpeza.ipynb`).
 
-### O4. Clasificación oficial — Descarga de datos
+#### Integración
 
-#### Fuentes de datos
+> **[ENCHER POR NICO — Integración O3]**
+> - Integración das edicións 2025 e 2026 cos seus metadatos e distancias, cálculo de `ritmo_s_km`, ligazón interanual de persoas e xeración de `participacions_historico.csv` e `carreiras_historico.csv`.
+
+#### Análise
+
+> **[ENCHER POR MEL — Análise O3]**
+> - Comparación entre 2025 e 2026: participación por sexo e categoría nas probas comúns, persoas que repiten dun ano a outro e evolución de tempos e ritmos (`s/km`).
+
+---
+
+### 4.4. O4 · Clasificación oficial do circuíto
+
+#### Descarga de datos
+
+##### Fuentes de datos
 
 Se utiliza la clasificación oficial del circuito Coruña Corre 2026:
 
@@ -800,7 +865,7 @@ Reglamento oficial:
 
 https://ccnorte.com/uploads/eventos/liga-reglamento-69a1a19e9c6f3.pdf
 
-#### Refactorización y reutilización de código
+##### Refactorización y reutilización de código
 
 Se amplía el motor genérico `descargar_clasificacion()`
 mediante un parámetro opcional `extractor`, que permite
@@ -816,7 +881,7 @@ categorías, fechas y distancias desarrolladas en O3.
 No se modifica el alcance de seis carreras de la parte
 obligatoria.
 
-#### Funcionamiento
+##### Funcionamiento
 
 1. Descubrimiento de las siete carreras de 2026.
 2. Extracción de las fechas y distancias oficiales.
@@ -829,7 +894,7 @@ obligatoria.
 Se mantienen el User-Agent identificativo, la pausa de
 1,5 segundos, el timeout de 20 segundos y la caché local.
 
-#### Incidencia detectada durante la descarga
+##### Incidencia detectada durante la descarga
 
 La web presenta dos variantes para la cabecera que
 representa el número de pruebas:
@@ -847,7 +912,7 @@ los valores originales.
 Se incorporaron pruebas automatizadas específicas para
 evitar regresiones relacionadas con este comportamiento.
 
-#### Ejecución
+##### Ejecución
 
 Desde la raíz del proyecto, con el entorno virtual activado:
 
@@ -855,7 +920,7 @@ Desde la raíz del proyecto, con el entorno virtual activado:
 python -m src.descarga.clasificacion
 ```
 
-#### Contrato de datos
+##### Contrato de datos
 
 Los HTML de resultados y clasificación oficial se almacenan en:
 
@@ -879,7 +944,7 @@ Todos los CSV utilizan codificación UTF-8 y separador coma.
 Se conservan los valores originales de la web, incluidos
 los números representados mediante coma decimal.
 
-#### Resultados obtenidos
+##### Resultados obtenidos
 
 | Fuente | Páginas de resultados | Registros |
 |---|---:|---:|
@@ -895,7 +960,7 @@ completamente duplicadas.
 Con la incorporación de Novo Mesoiro, las siete carreras
 absolutas de 2026 suman 5946 participaciones.
 
-#### Metadatos de la edición completa
+##### Metadatos de la edición completa
 
 | Carrera | Fecha | Distancia (m) |
 |---|---|---:|
@@ -907,7 +972,7 @@ absolutas de 2026 suman 5946 participaciones.
 | Ventorrillo | 25/10/2026 | 5850 |
 | Novo Mesoiro | 22/11/2026 | 5215 |
 
-#### Pruebas y validación
+##### Pruebas y validación
 
 Se incorporan siete nuevas pruebas automatizadas en
 `tests/test_clasificacion.py`.
@@ -938,14 +1003,14 @@ Se bloquearon todas las peticiones HTTP durante la prueba
 y se comprobó que los archivos originales permanecían
 intactos.
 
-#### Protección de datos
+##### Protección de datos
 
 Los HTML y CSV con datos personales permanecen en el
 entorno local y están excluidos mediante `.gitignore`.
 
 Las pruebas automatizadas utilizan datos ficticios.
 
-#### Limitaciones
+##### Limitaciones
 
 La clasificación oficial contiene categorías que pueden
 no corresponder al alcance de las carreras absolutas
@@ -964,10 +1029,9 @@ El cálculo de puntuaciones, la identificación de personas
 y la comparación con la clasificación oficial corresponden
 a las fases posteriores de integración y análisis.
 
+#### Limpeza e calidade de datos
 
-### O4. Clasificación oficial — Limpeza e calidade de datos
-
-#### Funcionamento
+##### Funcionamento
 
 O módulo `src/limpeza/` procesa os datos en bruto da clasificación individual oficial e da sétima proba do circuíto (`datos/interim/clasificacion/`) xerando os ficheiros limpos en `datos/external/clasificacion/` segundo o Contrato de Datos, sen modificar o conxunto de seis carreiras da parte obrigatoria:
 
@@ -975,7 +1039,7 @@ O módulo `src/limpeza/` procesa os datos en bruto da clasificación individual 
 - **Novo Mesoiro 2026 (`carreira_07_clean.csv`)**: Reutilización de `limpar_carreira()` sobre as 556 participacións da sétima proba, validando os tempos dentro dos limiares establecidos e normalizando o rexistro sen categoría (`"NO"` $\rightarrow$ `"SEN CATEGORIA"`).
 - **Metadatos das 7 probas de 2026 (`clasificacion/carreiras_clean.csv`)**: Reutilización de `limpar_carreiras_2025()` para tipar `orde` e `distancia_m` a `Int64`, normalizar `nome` e estandarizar `fecha` a `dd/mm/yyyy`.
 
-#### Contrato de datos de saída
+##### Contrato de datos de saída
 
 Arquivos xerados en `datos/external/clasificacion/`:
 
@@ -985,6 +1049,107 @@ Arquivos xerados en `datos/external/clasificacion/`:
 | `carreira_07_clean.csv` | `p_absoluto` (`Int64`), `dorsal` (`string`), `nome` (`string`), `apelidos` (`string`), `sexo` (`string`), `p_sexo` (`Int64`), `categoria` (`string`), `p_categoria` (`Int64`), `tempo` (`float64`) |
 | `carreiras_clean.csv` | `orde` (`Int64`), `nome` (`string`), `fecha` (`string`), `distancia_m` (`Int64`) |
 
-#### Validación
+##### Validación
 
 Os 3 ficheiros xerados (515 persoas clasificadas, 556 participacións en Novo Mesoiro 2026 e 7 metadatos completos de 2026) superaron a auditoría automática de esquema, tipos e normalización (`auditar_taboa_clean` en `notebooks/02_calidade_e_limpeza.ipynb`), completando os **22 ficheiros limpos** do proxecto sen erros.
+
+#### Integración
+
+> **[ENCHER POR NICO — Integración O4]**
+> - Cálculo da clasificación segundo as regras de puntuación e desempate do regulamento oficial a partir das 7 probas e dos inscritos, e xeración de `clasificacion_oficial.csv` e `clasificacion_calculada.csv`.
+
+#### Análise
+
+> **[ENCHER POR MEL — Análise O4]**
+> - Xeración de `comparacion_clasificacion.csv`, comparación persoa a persoa entre a clasificación oficial e a calculada, gráficas e explicación das discrepancias atopadas.
+
+---
+
+## 5. Entregas por destinatario (`output/`)
+
+> **[ENCHER POR NICO — Entregas segundo o destinatario (apartado 4.7)]**
+
+| Destinatario | Arquivo(s) en `output/` | Datos que contén | Técnicas aplicadas e xustificación |
+| :--- | :--- | :--- | :--- |
+| **Nota de prensa ou web municipal** | `[ENCHER: ruta do ficheiro]` | `[ENCHER: descrición das columnas/táboas]` | **Agregación**: `[ENCHER: xustificación]` |
+| **Equipo de investigación sobre rendemento deportivo** | `[ENCHER: ruta do ficheiro]` | `[ENCHER: descrición das columnas]` | **Pseudonimización (HMAC) + Xeneralización**: `[ENCHER: grupos de idade e valor de k calculado]` |
+| **Organización do circuíto** | `[ENCHER: ruta do ficheiro]` | `[ENCHER: descrición das columnas]` | **Minimización**: `[ENCHER: xustificación dos datos necesarios e prohibición de cesión a terceiros]` |
+
+---
+
+## 6. Presentación
+
+A presentación en PDF utilizada na defensa oral do proxecto está dispoñible no cartafol do repositorio:
+
+- [Presentación do proxecto (`presentacion/`)](presentacion/) *(subir o ficheiro `.pdf` definitivo a este cartafol)*
+
+---
+
+## 7. Reparto do traballo e colaboración en GitHub
+
+O traballo organizouse mediante issues asignadas, ramas por tarefa (`issue-n`) e Pull Requests revisadas por outro membro do equipo antes de integrarse na rama `main` protexida:
+
+| Membro do equipo | Fase principal | Tarefas realizadas | Issues e Pull Requests |
+| :--- | :--- | :--- | :--- |
+| **Marta** | Descarga (`src/descarga/`) | Scraping paxinado, caché en bytes, `robots.txt` e legalidade, descarga de O1–O4 e 37 probas unitarias | `[ENCHER: ligazóns ás issues e PRs de Marta]` |
+| **Aroa** | Limpeza (`src/limpeza/`, `02_calidade_e_limpeza.ipynb`) | Perfilado, normalización, auditoría dos 22 ficheiros limpos (parte base + O1–O4) e informe de calidade | [Issues pechadas](https://github.com/nicolasjimenezfdwirtz2627-ai/scrapping-coruna-corre/issues?q=is%3Aissue+state%3Aclosed+assignee%3Aaroat-iabd) · [Pull Requests](https://github.com/nicolasjimenezfdwirtz2627-ai/scrapping-coruna-corre/pulls?q=is%3Apr+state%3Aclosed+author%3Aaroat-iabd) |
+| **Nico** | Integración (`src/integracion/`) | Unión de carreiras, ligazón de persoas, pseudonimización HMAC-SHA256, integración de O1–O4 e entregas `output/` | `[ENCHER: ligazóns ás issues e PRs de Nico]` |
+| **Mel** | Análise (`notebooks/analise.ipynb`) | Resposta ás preguntas de participación e rendemento, gráficas, interpretación e análise das partes opcionais O1–O4 | `[ENCHER: ligazóns ás issues e PRs de Mel]` |
+
+---
+
+## 8. Uso de IA
+
+### Fase 1. Descarga (Marta)
+
+Durante el desarrollo de la fase de descarga se ha utilizado ChatGPT como herramienta de apoyo para comprender el funcionamiento del scraping, organizar la estructura del código, desarrollar y revisar funciones, resolver dudas técnicas y preparar las pruebas y la documentación.
+
+Las funciones se han ejecutado y comprobado progresivamente en el entorno local, verificando los resultados obtenidos y su adecuación a los requisitos del proyecto.
+
+No se han compartido nombres, apellidos ni registros personales reales con la herramienta de inteligencia artificial. Las pruebas automatizadas se han realizado utilizando datos ficticios.
+
+En la parte opcional de meteorología se ha utilizado ChatGPT como apoyo para comprender la estructura de la API de MeteoGalicia, reutilizar el código de descarga existente, desarrollar las funciones de extracción y preparar las pruebas automatizadas.
+
+Las respuestas de la API se han comprobado mediante Postman y Python, verificando los resultados reales, el cumplimiento del contrato de datos y la reproducibilidad del proceso mediante la caché local.
+
+En la parte opcional de San Silvestre se ha utilizado ChatGPT como apoyo para analizar la estructura de la web, refactorizar el motor de descarga, reutilizar funciones existentes y diseñar las pruebas automatizadas.
+
+Se han revisado y corregido los errores detectados durante el desarrollo y se ha comprobado la retrocompatibilidad con los datos originales de Coruña Corre.
+
+La extracción real, las pruebas unitarias y las comprobaciones de reproducibilidad se han ejecutado y verificado en el entorno local. No se han compartido datos personales con el asistente de IA.
+
+En la parte opcional de edición anterior (O3), se utilizó
+inteligencia artificial como herramienta de apoyo para
+planificar la refactorización de las funciones existentes,
+comprender las expresiones regulares utilizadas en la extracción
+de metadatos, detectar errores, diseñar pruebas automatizadas
+y revisar la documentación.
+
+La implementación, ejecución de las descargas, comprobación
+de los resultados reales y validación de la reproducibilidad
+se realizaron en el entorno local de desarrollo.
+
+En la parte opcional de clasificación oficial (O4), se
+utilizó inteligencia artificial como apoyo para revisar
+el reglamento, diseñar la reutilización del motor de
+descarga, diagnosticar las inconsistencias de las cabeceras
+HTML, elaborar pruebas automatizadas y revisar la
+documentación.
+
+La ejecución de las descargas, la inspección de las
+respuestas reales y las pruebas de reproducibilidad
+se realizaron en el entorno local de desarrollo.
+No se compartieron datos personales con el asistente de IA.
+
+### Fase 2. Calidade e Limpeza (Aroa)
+
+Durante o desenvolvemento da fase de limpeza e auditoría (parte base e partes opcionais O1–O4) empregouse un asistente de intelixencia artificial, Gemini como apoio puntual de programación para:
+
+* Deseñar e depurar as expresións regulares de desagregación das columnas mesturadas (``p_sexo`` e ``p_categoria``) e as funcións puras de normalización textual (`NFD`), temporal e meteorolóxica.
+
+* Estruturar as funcións de perfilado previo e auditoría automática de esquemas, tipos (``dtypes``) e cumprimento do Contrato de Datos no notebook ``02_calidade_e_limpeza.ipynb``.
+
+* Redactar probas unitarias en ``tests/test_limpeza.py`` con datos ficticios e revisar a documentación técnica do informe de calidade.
+
+> **[ENCHER POR NICO / MEL — Uso da IA nas fases de Limpeza, Integración e Análise]**
+> - Indicar as ferramentas utilizadas (p. ex., ChatGPT / Gemini) e para que tarefas concretas de programación, revisión ou documentación se empregaron, confirmando que non se introduciron datos persoais reais.
