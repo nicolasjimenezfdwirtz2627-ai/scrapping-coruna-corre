@@ -919,17 +919,18 @@ Se mantienen el User-Agent identificativo, la pausa de
 
 ##### Incidencia detectada durante la descarga
 
-La web presenta dos variantes para la cabecera que
+La web presenta tres variantes para la cabecera que
 representa el número de pruebas:
 
 - `desempate1`
 - `Nº Pruebas`
+- `Nº carreras`
 
 Esta inconsistencia provocó inicialmente un error en la
 tercera página de la clasificación.
 
 Se resolvió mediante un diccionario de equivalencias
-que permite interpretar ambas variantes sin alterar
+que permite interpretar las tres variantes sin alterar
 los valores originales.
 
 Se incorporaron pruebas automatizadas específicas para
@@ -1004,7 +1005,7 @@ Estas pruebas comprueban:
 
 - Reconocimiento de la cabecera Nº Pruebas.
 - Reconocimiento de la cabecera desempate1.
-- Equivalencia entre ambas variantes.
+- Equivalencia entre las variantes.
 - Detección de cabeceras incorrectas.
 - Detección de filas incompletas.
 - Conservación del contrato de datos.
@@ -1114,7 +1115,7 @@ O traballo organizouse mediante issues asignadas, ramas por tarefa (`issue-n`) e
 
 | Membro do equipo | Fase principal | Tarefas realizadas | Issues e Pull Requests |
 | :--- | :--- | :--- | :--- |
-| **Marta** | Descarga (`src/descarga/`) | Scraping paxinado, caché en bytes, `robots.txt` e legalidade, descarga de O1–O4 e 37 probas unitarias | `[ENCHER: ligazóns ás issues e PRs de Marta]` |
+| **Marta** | Descarga (`src/descarga/`) | Scraping paxinado, caché en bytes, `robots.txt` e legalidade, descarga de O1–O4 e 37 probas unitarias | [Issues pechadas](https://github.com/nicolasjimenezfdwirtz2627-ai/scrapping-coruna-corre/issues?q=is%3Aissue+state%3Aclosed+assignee%3Amma-wirtz) · [Pull Requests](https://github.com/nicolasjimenezfdwirtz2627-ai/scrapping-coruna-corre/pulls?q=is%3Apr+state%3Aclosed+author%3Amma-wirtz) |
 | **Aroa** | Limpeza (`src/limpeza/`, `02_calidade_e_limpeza.ipynb`) | Perfilado, normalización, auditoría dos 22 ficheiros limpos (parte base + O1–O4) e informe de calidade | [Issues pechadas](https://github.com/nicolasjimenezfdwirtz2627-ai/scrapping-coruna-corre/issues?q=is%3Aissue+state%3Aclosed+assignee%3Aaroat-iabd) · [Pull Requests](https://github.com/nicolasjimenezfdwirtz2627-ai/scrapping-coruna-corre/pulls?q=is%3Apr+state%3Aclosed+author%3Aaroat-iabd) |
 | **Nico** | Integración (`src/integracion/`) | Unión de carreiras, ligazón de persoas, pseudonimización HMAC-SHA256, integración de O1–O4 e entregas `output/` | [Issues pechadas](https://github.com/nicolasjimenezfdwirtz2627-ai/scrapping-coruna-corre/issues?q=is%3Aissue+state%3Aclosed+assignee%3Anicolasjimenezfdwirtz2627-ai) · [Pull Requests](https://github.com/nicolasjimenezfdwirtz2627-ai/scrapping-coruna-corre/pulls?q=is%3Apr+state%3Aclosed+author%3Anicolasjimenezfdwirtz2627-ai) |
 | **Mel** | Análise (`notebooks/analise.ipynb`) | Resposta ás preguntas de participación e rendemento, gráficas, interpretación e análise das partes opcionais O1–O4 | [Issues pechadas](https://github.com/nicolasjimenezfdwirtz2627-ai/scrapping-coruna-corre/issues?q=is%3Aissue+state%3Aclosed+assignee%3AMelVarela) · [Pull Requests](https://github.com/nicolasjimenezfdwirtz2627-ai/scrapping-coruna-corre/pulls?q=is%3Apr+state%3Aclosed+author%3AMelVarela) |
